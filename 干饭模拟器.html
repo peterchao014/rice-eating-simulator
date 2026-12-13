@@ -146,15 +146,17 @@ html,body{
 .treeScroll{display:flex;justify-content:center;overflow:auto;padding:2px 2px 8px;-webkit-overflow-scrolling:touch;}
 .tree{
   position:relative;display:grid;
-  grid-template-columns:128px 128px;grid-template-rows:128px 128px;
-  column-gap:46px;row-gap:34px;width:max-content;
+  grid-template-columns:128px 128px;grid-template-rows:88px 88px 88px;
+  column-gap:40px;row-gap:14px;width:max-content;
 }
 #n-pick{grid-column:1 / span 2;grid-row:1;justify-self:center;}
 #n-thirst{grid-column:1;grid-row:2;}
 #n-value{grid-column:2;grid-row:2;}
+#n-tool{grid-column:1;grid-row:3;}
+#n-quench{grid-column:2;grid-row:3;}
 .node{
   position:relative;z-index:1;display:flex;flex-direction:column;
-  padding:8px 9px;border-radius:13px;
+  padding:5px 7px;border-radius:12px;
   background:linear-gradient(180deg,rgba(58,40,26,.95),rgba(34,23,16,.95));
   border:1px solid rgba(255,205,145,.24);box-shadow:0 8px 20px rgba(0,0,0,.32);
 }
@@ -165,17 +167,17 @@ html,body{
 }
 .node.locked .nodeName,.node.locked .nodeDesc{color:#8d7761;}
 .nodeTag{
-  display:inline-block;font-size:9px;letter-spacing:.8px;color:#ffcf8a;
-  background:rgba(255,207,138,.14);border-radius:5px;padding:1px 5px;margin-bottom:5px;align-self:flex-start;
+  display:inline-block;font-size:8px;letter-spacing:.6px;color:#ffcf8a;
+  background:rgba(255,207,138,.14);border-radius:5px;padding:0 4px;margin-bottom:3px;align-self:flex-start;
 }
 .node.locked .nodeTag{color:#8d7761;background:rgba(255,255,255,.05);}
-.nodeName{font-size:12px;font-weight:800;color:#ffe4bb;letter-spacing:.4px;margin-bottom:3px;}
-.nodeDesc{font-size:9.5px;line-height:1.4;color:#bda187;min-height:17px;white-space:nowrap;margin-bottom:auto;}
-.pips{display:flex;gap:4px;margin:4px 0 6px;}
-.pips i{width:100%;height:4px;border-radius:99px;background:rgba(255,255,255,.13);}
+.nodeName{font-size:10.5px;font-weight:800;color:#ffe4bb;letter-spacing:.4px;margin-bottom:2px;}
+.nodeDesc{font-size:8.5px;line-height:1.3;color:#bda187;min-height:11px;white-space:nowrap;margin-bottom:auto;}
+.pips{display:flex;gap:2px;margin:2px 0 4px;}
+.pips i{width:100%;height:3px;border-radius:99px;background:rgba(255,255,255,.13);}
 .pips i.on{background:linear-gradient(90deg,#ffd489,#ff9a3c);}
 .buyBtn{
-  width:100%;padding:5px 4px;border-radius:9px;border:1px solid rgba(255,205,145,.35);
+  width:100%;padding:3px 4px;border-radius:9px;border:1px solid rgba(255,205,145,.35);
   background:linear-gradient(180deg,#ffd08a,#f0a44e);color:#3a2410;font-size:11px;font-weight:800;
   letter-spacing:.3px;cursor:pointer;transition:transform .1s ease,filter .2s;
 }
@@ -239,7 +241,7 @@ html,body{
   <div class="skillSheet">
     <div class="skillHead">
       <span class="skillTitle">技 能 树</span>
-      <span class="skillSub">每次夹 <b id="pickLbl">1</b> 粒 · 每粒 <b id="valLbl">0.01</b></span>
+      <span class="skillSub">每次 <b id="pickLbl">1</b> 粒 · 每粒 <b id="valLbl">0.01</b></span>
       <button class="skillClose" id="skillClose">✕</button>
     </div>
     <div class="treeScroll">
@@ -268,16 +270,32 @@ html,body{
           <div class="pips" id="p-value"></div>
           <button class="buyBtn" data-k="value">未解锁</button>
         </div>
+
+        <div class="node locked" id="n-tool" data-k="tool">
+          <span class="nodeTag">Ⅳ</span>
+          <div class="nodeName">工具升级</div>
+          <div class="nodeDesc" id="d-tool">筷子 · 每次 1 粒</div>
+          <div class="pips" id="p-tool"></div>
+          <button class="buyBtn" data-k="tool">未解锁</button>
+        </div>
+
+        <div class="node locked" id="n-quench" data-k="quench">
+          <span class="nodeTag">Ⅴ</span>
+          <div class="nodeName">望梅止渴</div>
+          <div class="nodeDesc" id="d-quench">口渴上限 100</div>
+          <div class="pips" id="p-quench"></div>
+          <button class="buyBtn" data-k="quench">未解锁</button>
+        </div>
       </div>
     </div>
-    <div class="skillTip">夹米术升到 Lv.1 后解锁 Ⅱ / Ⅲ</div>
+    <div class="skillTip">夹米术升到 Lv.1 后解锁 Ⅱ / Ⅲ / Ⅳ / Ⅴ</div>
   </div>
 </div>
 
 <div id="hint">点击<b>碗里的米</b>，夹一粒吃</div>
 <div id="waterArrow">水在右边 · 转头去点它</div>
 <div id="flash"></div>
-<!-- v1.0.26 -->
+<!-- v1.0.27 -->
 
 <div class="overlay" id="startScreen">
   <h1>干饭模拟器</h1>
@@ -816,6 +834,30 @@ for (const side of [-1, 1]) {
   sticks.add(stick);
 }
 
+/* ---- 勺子（工具升级 Lv.1 后出现，替代筷子） ---- */
+const spoon = new THREE.Group();
+spoon.visible = false;
+scene.add(spoon);
+const spoonMat = new THREE.MeshStandardMaterial({ color: 0xd6dbe2, roughness: 0.3, metalness: 0.72 });
+
+const spoonHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.018, 1.86, 12), spoonMat);
+spoonHandle.geometry.translate(0, 0.93, 0);
+spoonHandle.castShadow = true;
+spoon.add(spoonHandle);
+
+const spoonBowl = new THREE.Mesh(new THREE.SphereGeometry(0.135, 18, 14), spoonMat);
+spoonBowl.scale.set(1.0, 0.46, 1.28);
+spoonBowl.position.set(0, 0.055, 0.10);
+spoonBowl.castShadow = true;
+spoon.add(spoonBowl);
+
+// 勺口边缘的一圈亮边
+const spoonRim = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.010, 8, 26), spoonMat);
+spoonRim.scale.set(1.0, 1.28, 1.0);
+spoonRim.rotation.x = Math.PI / 2;
+spoonRim.position.set(0, 0.117, 0.10);
+spoon.add(spoonRim);
+
 // 夹起的那粒米
 // 筷子尖上夹住的一撮米（每级技能多夹一粒，最多 1+5 粒）
 const heldMat = new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.35 });
@@ -823,7 +865,7 @@ const heldGroup = new THREE.Group();
 heldGroup.visible = false;
 scene.add(heldGroup);
 const heldMeshes = [];
-for (let i = 0; i < 6; i++) {
+for (let i = 0; i < 26; i++) {
   const m = new THREE.Mesh(grainGeo, heldMat);
   m.rotation.set(i * 0.6, 0, 0);  // 只绕长轴转，仍是一串横排
   m.visible = false;
@@ -853,7 +895,6 @@ let finished = false;
 let startTime = 0;
 
 const THIRST_COST = 5;
-const THIRST_MAX = 100;
 
 /* ===== 金钱系统 =====
    money：当前金币（保留两位小数）
@@ -957,7 +998,7 @@ function updateHUD() {
   elThirst.textContent = thirst;
   elMoney.textContent = money.toFixed(2);
   elRiceBar.style.width = (remaining / TOTAL_GRAINS * 100).toFixed(3) + '%';
-  elThirstBar.style.width = Math.max(0, thirst) + '%';
+  elThirstBar.style.width = Math.max(0, thirst / thirstMaxVal() * 100).toFixed(1) + '%';
   elThirstBar.classList.toggle('low', thirst <= 20);
   elThirstPanel.classList.toggle('warn', thirst <= 20);
 }
@@ -977,13 +1018,23 @@ const SKILL_MAX = 5;
 const SKILLS = {
   pick:   { max: 5, cost: l => 0.10 + 0.20 * l },
   thirst: { max: 3, cost: l => [1.00, 1.50, 2.50][l] },
-  value:  { max: 5, cost: l => 1.50 + 1.00 * l }
+  value:  { max: 5, cost: l => 1.50 + 1.00 * l },
+  tool:   { max: 3, cost: l => [10, 15, 25][l] },
+  quench: { max: 3, cost: l => [5, 8, 15][l] }
 };
 const lvS = { pick: 0, thirst: 0, value: 0 };
+const lvT = { tool: 0, quench: 0 };
+const skillLv = k => (k in lvS ? lvS[k] : lvT[k]);
+const setSkillLv = (k, v) => { if (k in lvS) lvS[k] = v; else lvT[k] = v; };
 
 const drinkDur = () => Math.max(1, 5 - lvS.thirst);          // 喝水秒数
 const grainVal = () => Math.round((MONEY_PER_GRAIN + 0.01 * lvS.value) * 100) / 100;
+// Ⅰ 升到 Lv.1 后，Ⅱ/Ⅲ/Ⅳ/Ⅴ 全部解锁
 const isUnlocked = k => k === 'pick' || lvS.pick >= 1;
+
+const SCOOP = [10, 15, 20];                                  // 工具 1/2/3 级每次舀几粒
+const scoopBase = () => (lvT.tool ? SCOOP[lvT.tool - 1] : 1);
+const thirstMaxVal = () => [100, 125, 150, 200][lvT.quench];
 
 const skillMask = document.getElementById('skillMask');
 const skillBtn = document.getElementById('skillBtn');
@@ -994,7 +1045,9 @@ const valLbl = document.getElementById('valLbl');
 const DESC = {
   pick:   () => '每次夹 ' + (1 + lvS.pick) + ' 粒',
   thirst: () => '喝水 ' + drinkDur() + ' 秒',
-  value:  () => '每粒 ' + grainVal().toFixed(2) + ' 金币'
+  value:  () => '每粒 ' + grainVal().toFixed(2) + ' 金币',
+  tool:   () => (lvT.tool ? '勺子 · 每次 ' + SCOOP[lvT.tool - 1] + ' 粒' : '筷子 · 每次 1 粒'),
+  quench: () => '口渴上限 ' + thirstMaxVal()
 };
 
 Object.keys(SKILLS).forEach(k => {
@@ -1006,7 +1059,7 @@ function renderSkill() {
   if (!skillMask) return;
   Object.keys(SKILLS).forEach(k => {
     const def = SKILLS[k];
-    const lv = lvS[k];
+    const lv = skillLv(k);
     const open = isUnlocked(k);
     const node = document.getElementById('n-' + k);
     const btn = node.querySelector('.buyBtn');
@@ -1023,18 +1076,26 @@ function renderSkill() {
     else { btn.disabled = false; btn.textContent = '升级 · ' + def.cost(lv).toFixed(2); }
   });
 
-  pickLbl.textContent = 1 + lvS.pick;
+  pickLbl.textContent = scoopBase() + lvS.pick;
   valLbl.textContent = grainVal().toFixed(2);
-  skillBtn.classList.toggle('on', lvS.pick + lvS.thirst + lvS.value > 0);
+  skillBtn.classList.toggle('on', lvS.pick + lvS.thirst + lvS.value + lvT.tool + lvT.quench > 0);
 }
 
 function openSkill() { skillMask.classList.remove('hide'); renderSkill(); }
 function closeSkill() { skillMask.classList.add('hide'); }
 
+function applySkills() {
+  const sp = lvT.tool >= 1;      // 工具升级后筷子换勺子
+  sticks.visible = !sp;
+  spoon.visible = sp;
+  thirst = Math.min(thirst, thirstMaxVal());
+  updateHUD();
+}
+
 function doUpgrade(k) {
   if (!isUnlocked(k)) return;
   const def = SKILLS[k];
-  const lv = lvS[k];
+  const lv = skillLv(k);
   if (lv >= def.max) return;
   const c = def.cost(lv);
   const btn = document.querySelector('#n-' + k + ' .buyBtn');
@@ -1048,8 +1109,8 @@ function doUpgrade(k) {
     return;
   }
   money = Math.round((money - c) * 100) / 100;
-  lvS[k]++;
-  updateHUD();
+  setSkillLv(k, lv + 1);
+  applySkills();
   renderSkill();
   blip(660, 0.08, 'triangle', 0.05);
   setTimeout(() => blip(990, 0.12, 'triangle', 0.04), 90);
@@ -1103,7 +1164,7 @@ function onTapScene(clientX, clientY) {
 
   if (dCup < Infinity && dCup < dBowl) {
     // 点到水杯
-    if (thirst >= THIRST_MAX) setHint('现在还不渴～');
+    if (thirst >= thirstMaxVal()) setHint('现在还不渴～');
     else doDrink();
     return;
   }
@@ -1125,7 +1186,7 @@ function startPick() {
     blip(180, 0.15, 'square', 0.04);
     return;
   }
-  const n = 1 + lvS.pick;                      // 夹米术等级决定一次夹几粒
+  const n = scoopBase() + lvS.pick;            // 工具（勺/筷）+ 夹米术等级
   const idxs = pickGrains(n);
   if (!idxs.length) return;
 
@@ -1200,7 +1261,7 @@ function afterEat() {
 let drinking = false, drinkT = 0, drinkFrom = 0;
 
 function doDrink() {
-  if (thirst >= THIRST_MAX || finished || drinking) return;
+  if (thirst >= thirstMaxVal() || finished || drinking) return;
   drinking = true;
   drinkT = 0;
   drinkFrom = thirst;
@@ -1339,26 +1400,43 @@ function animate() {
     if (t.t >= t.dur) { tweens.splice(i, 1); if (t.onDone) t.onDone(); }
   }
 
-  // 筷子姿态
-  sticks.position.copy(tipPos);
+  // 筷子 / 勺子姿态
   tmpDir.copy(HAND_POS).sub(tipPos).normalize();
+  sticks.position.copy(tipPos);
   sticks.quaternion.setFromUnitVectors(UP, tmpDir);
+  spoon.position.copy(tipPos);
+  spoon.quaternion.copy(sticks.quaternion);
 
   // 夹住的米
   if (heldGroup.visible) {
     // 米粒卡在两根筷子尖之间：沿筷子方向稍微往里一点，整撮横向排开
-    heldGroup.position.copy(tipPos).addScaledVector(tmpDir, 0.022);
+    if (lvT.tool >= 1) {
+      // 舀进勺心
+      tmpPerp.set(0, 0.125, 0.10).applyQuaternion(spoon.quaternion);
+      heldGroup.position.copy(tipPos).add(tmpPerp);
+    } else {
+      heldGroup.position.copy(tipPos).addScaledVector(tmpDir, 0.022);
+    }
     tmpPerp.crossVectors(UP, tmpDir);
     if (tmpPerp.lengthSq() < 0.0001) tmpPerp.set(0, 0, 1);
     tmpPerp.normalize();
     heldGroup.quaternion.setFromUnitVectors(X_AXIS, tmpPerp);
     heldScale += (heldScaleTarget - heldScale) * Math.min(1, dt * 14);
     const n = Math.max(1, heldCount);
+    const perRow = lvT.tool >= 1 ? 6 : n;         // 勺子每排 6 粒，筷子就一串
+    const rows = Math.ceil(n / perRow);
     heldMeshes.forEach((m, i) => {
       if (i >= n) { m.visible = false; return; }
       m.visible = heldScale >= 0.02;
-      // 横向一格一格紧贴着叠，间距小于米粒长度 → 互相重叠、不散开
-      m.position.set((i - (n - 1) / 2) * 0.034, ((i % 2) ? 1 : -1) * 0.006, 0);
+      const r = Math.floor(i / perRow);
+      const inRow = Math.min(perRow, n - r * perRow);
+      const c = i - r * perRow;
+      // 紧贴着叠，间距小于米粒长度 → 互相重叠、不散开
+      m.position.set(
+        (c - (inRow - 1) / 2) * 0.034,
+        ((c % 2) ? 1 : -1) * 0.005 - r * 0.026,
+        rows > 1 ? (r % 2 ? 0.012 : -0.012) : 0
+      );
       m.scale.setScalar(Math.max(0.0001, heldScale));
     });
     if (heldScale < 0.02) heldGroup.visible = false;
@@ -1368,16 +1446,16 @@ function animate() {
   if (drinking) {
     drinkT += dt;
     const k = Math.min(1, drinkT / drinkDur());
-    const v = Math.round(drinkFrom + (THIRST_MAX - drinkFrom) * k);
+    const v = Math.round(drinkFrom + (thirstMaxVal() - drinkFrom) * k);
     if (v !== thirst) { thirst = v; updateHUD(); }
     waterLevel = waterStartLevel + (WATER_EMPTY - waterStartLevel) * k;
     if (k >= 1) {
       drinking = false;
-      thirst = THIRST_MAX;
+      thirst = thirstMaxVal();
       updateHUD();
       blip(540, 0.16, 'triangle', 0.05);
       if (state === S.IDLE && !finished) {
-        setHint('喝饱了，口渴值回满 <b>100</b>');
+        setHint('喝饱了，口渴值回满 <b>' + thirstMaxVal() + '</b>');
         setTimeout(() => {
           if (state === S.IDLE && !finished) setHint('点击<b>碗里的米</b>，夹一粒吃');
         }, 1000);
@@ -1395,7 +1473,7 @@ function animate() {
   if (cupCentered !== lastCentered) {
     lastCentered = cupCentered;
     refreshButtons();
-    if (cupCentered && thirst < THIRST_MAX && started && !finished) {
+    if (cupCentered && thirst < thirstMaxVal() && started && !finished) {
       setHint('水就在眼前，<b>点它</b>');
     } else if (started && !finished && state === S.IDLE && thirst > 0) {
       setHint('点击<b>碗里的米</b>，夹一粒吃');
