@@ -146,15 +146,16 @@ html,body{
 .treeScroll{display:flex;justify-content:center;overflow:auto;padding:2px 2px 8px;-webkit-overflow-scrolling:touch;}
 .tree{
   position:relative;display:grid;
-  grid-template-columns:128px 128px;grid-template-rows:116px 116px;
+  grid-template-columns:128px 128px;grid-template-rows:128px 128px;
   column-gap:46px;row-gap:34px;width:max-content;
 }
 #n-pick{grid-column:1;grid-row:1;}
 #n-thirst{grid-column:2;grid-row:1;}
 #n-value{grid-column:2;grid-row:2;}
-.treeLines{position:absolute;left:0;top:0;overflow:visible;pointer-events:none;}
+.treeLines{position:absolute;left:0;top:0;overflow:visible;pointer-events:none;z-index:0;}
+.treeDots{position:absolute;left:0;top:0;overflow:visible;pointer-events:none;z-index:3;}
 .node{
-  position:relative;display:flex;flex-direction:column;
+  position:relative;z-index:1;display:flex;flex-direction:column;
   padding:8px 9px;border-radius:13px;
   background:linear-gradient(180deg,rgba(58,40,26,.95),rgba(34,23,16,.95));
   border:1px solid rgba(255,205,145,.24);box-shadow:0 8px 20px rgba(0,0,0,.32);
@@ -171,8 +172,8 @@ html,body{
 }
 .node.locked .nodeTag{color:#8d7761;background:rgba(255,255,255,.05);}
 .nodeName{font-size:12px;font-weight:800;color:#ffe4bb;letter-spacing:.4px;margin-bottom:3px;}
-.nodeDesc{font-size:9.5px;line-height:1.45;color:#bda187;min-height:26px;margin-bottom:auto;}
-.pips{display:flex;gap:4px;margin:6px 0;}
+.nodeDesc{font-size:9.5px;line-height:1.4;color:#bda187;min-height:17px;white-space:nowrap;margin-bottom:auto;}
+.pips{display:flex;gap:4px;margin:4px 0 6px;}
 .pips i{width:100%;height:4px;border-radius:99px;background:rgba(255,255,255,.13);}
 .pips i.on{background:linear-gradient(90deg,#ffd489,#ff9a3c);}
 .buyBtn{
@@ -245,7 +246,8 @@ html,body{
     </div>
     <div class="treeScroll">
       <div class="tree" id="tree">
-        <svg class="treeLines" id="treeLines" preserveAspectRatio="none"></svg>
+        <svg class="treeLines" id="treeLines"></svg>
+        <svg class="treeDots" id="treeDots"></svg>
 
         <div class="node" id="n-pick" data-k="pick">
           <span class="nodeTag">Ⅰ</span>
@@ -279,7 +281,7 @@ html,body{
 <div id="hint">点击<b>碗里的米</b>，夹一粒吃</div>
 <div id="waterArrow">水在右边 · 转头去点它</div>
 <div id="flash"></div>
-<!-- v1.0.20 -->
+<!-- v1.0.21 -->
 
 <div class="overlay" id="startScreen">
   <h1>干饭模拟器</h1>
@@ -991,6 +993,7 @@ const skillMask = document.getElementById('skillMask');
 const skillBtn = document.getElementById('skillBtn');
 const treeEl = document.getElementById('tree');
 const treeLines = document.getElementById('treeLines');
+const treeDots = document.getElementById('treeDots');
 const pickLbl = document.getElementById('pickLbl');
 const valLbl = document.getElementById('valLbl');
 
@@ -1032,34 +1035,35 @@ function renderSkill() {
   drawLines();
 }
 
-// 用 SVG 画“Ⅰ → Ⅱ”“Ⅰ → Ⅲ”的连线
+// 连线：从每张卡片的正中心取一个点，两点之间直连
 function drawLines() {
-  if (!treeEl || !treeLines || skillMask.classList.contains('hide')) return;
+  if (!treeEl || !treeLines || !treeDots || skillMask.classList.contains('hide')) return;
   const t = treeEl.getBoundingClientRect();
-  const rel = id => {
+  const ctr = id => {
     const r = document.getElementById(id).getBoundingClientRect();
-    return { x: r.left - t.left, y: r.top - t.top, w: r.width, h: r.height };
+    return { x: r.left - t.left + r.width / 2, y: r.top - t.top + r.height / 2 };
   };
-  const A = rel('n-pick'), B = rel('n-thirst'), C = rel('n-value');
-  treeLines.setAttribute('width', t.width);
-  treeLines.setAttribute('height', t.height);
-  treeLines.setAttribute('viewBox', '0 0 ' + t.width + ' ' + t.height);
+  const A = ctr('n-pick'), B = ctr('n-thirst'), C = ctr('n-value');
 
-  const midY = A.y + A.h + (C.y - (A.y + A.h)) / 2;
-  const p1 = (A.x + A.w) + ',' + (A.y + A.h / 2);
-  const p2 = B.x + ',' + (B.y + B.h / 2);
-  const d1 = 'M' + p1 + ' L' + p2;
-  const d2 = 'M' + (A.x + A.w / 2) + ',' + (A.y + A.h) +
-             ' L' + (A.x + A.w / 2) + ',' + midY +
-             ' L' + (C.x + C.w / 2) + ',' + midY +
-             ' L' + (C.x + C.w / 2) + ',' + C.y;
+  [treeLines, treeDots].forEach(sv => {
+    sv.setAttribute('width', t.width);
+    sv.setAttribute('height', t.height);
+    sv.setAttribute('viewBox', '0 0 ' + t.width + ' ' + t.height);
+  });
 
-  const stroke = lvS.pick >= 1 ? 'rgba(255,205,145,.62)' : 'rgba(255,205,145,.22)';
+  const on = lvS.pick >= 1;
+  const col = on ? 'rgba(255,196,120,.85)' : 'rgba(255,205,145,.26)';
+
   treeLines.innerHTML =
-    '<path d="' + d1 + '" fill="none" stroke="' + stroke + '" stroke-width="2" stroke-linecap="round"/>' +
-    '<path d="' + d2 + '" fill="none" stroke="' + stroke + '" stroke-width="2" stroke-linecap="round"/>' +
-    '<circle cx="' + (A.x + A.w) + '" cy="' + (A.y + A.h / 2) + '" r="2.6" fill="' + stroke + '"/>' +
-    '<circle cx="' + (A.x + A.w / 2) + '" cy="' + (A.y + A.h) + '" r="2.6" fill="' + stroke + '"/>';
+    '<path d="M' + A.x + ',' + A.y + ' L' + B.x + ',' + B.y + '" fill="none" stroke="' + col +
+    '" stroke-width="2" stroke-linecap="round"/>' +
+    '<path d="M' + A.x + ',' + A.y + ' L' + C.x + ',' + C.y + '" fill="none" stroke="' + col +
+    '" stroke-width="2" stroke-linecap="round"/>';
+
+  const dot = p =>
+    '<circle cx="' + p.x + '" cy="' + p.y + '" r="7" fill="rgba(255,190,110,.16)"/>' +
+    '<circle cx="' + p.x + '" cy="' + p.y + '" r="3.2" fill="' + (on ? '#ffcf8a' : 'rgba(255,205,145,.45)') + '"/>';
+  treeDots.innerHTML = dot(A) + dot(B) + dot(C);
 }
 
 function openSkill() { skillMask.classList.remove('hide'); renderSkill(); setTimeout(drawLines, 30); }
