@@ -258,14 +258,14 @@ html,body{
         </div>
       </div>
     </div>
-    <div class="skillTip">每级：一次多夹 1 粒 · 首级 0.10 金币，之后每级 +0.05</div>
+    <div class="skillTip">每级：一次多夹 1 粒 · 首级 0.10 金币，之后每级 +0.20</div>
   </div>
 </div>
 
 <div id="hint">点击<b>碗里的米</b>，夹一粒吃</div>
 <div id="waterArrow">水在右边 · 转头去点它</div>
 <div id="flash"></div>
-<!-- v1.0.17 -->
+<!-- v1.0.18 -->
 
 <div class="overlay" id="startScreen">
   <h1>干饭模拟器</h1>
@@ -813,7 +813,7 @@ scene.add(heldGroup);
 const heldMeshes = [];
 for (let i = 0; i < 6; i++) {
   const m = new THREE.Mesh(grainGeo, heldMat);
-  m.rotation.set(i * 1.1, i * 0.7, i * 0.5);
+  m.rotation.set(i * 0.6, 0, 0);  // 只绕长轴转，仍是一串横排
   m.visible = false;
   heldGroup.add(m);
   heldMeshes.push(m);
@@ -956,7 +956,7 @@ function updateHUD() {
    ===================================================================== */
 const SKILL_MAX = 5;
 let skillLv = 0;                 // 夹米术等级 0~5（每次夹 1+等级 粒）
-const skillCost = lv => Math.round((0.10 + 0.05 * lv) * 100) / 100;   // 0.10 / 0.15 / 0.20 …
+const skillCost = lv => Math.round((0.10 + 0.20 * lv) * 100) / 100;   // 0.10 / 0.30 / 0.50 …
 
 const skillMask = document.getElementById('skillMask');
 const skillBtn = document.getElementById('skillBtn');
@@ -1307,7 +1307,8 @@ function animate() {
     heldMeshes.forEach((m, i) => {
       if (i >= n) { m.visible = false; return; }
       m.visible = heldScale >= 0.02;
-      m.position.set((i - (n - 1) / 2) * 0.056, ((i % 2) ? 1 : -1) * 0.011, ((i % 3) - 1) * 0.012);
+      // 横向一格一格紧贴着叠，间距小于米粒长度 → 互相重叠、不散开
+      m.position.set((i - (n - 1) / 2) * 0.034, ((i % 2) ? 1 : -1) * 0.006, 0);
       m.scale.setScalar(Math.max(0.0001, heldScale));
     });
     if (heldScale < 0.02) heldGroup.visible = false;
