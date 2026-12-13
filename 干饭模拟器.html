@@ -118,7 +118,7 @@ html,body{
 
 <div class="hud">
   <div class="panel" id="ricePanel">
-    <div class="row"><span class="label">剩余米粒</span><span class="val" id="leftVal">1.00 亿</span></div>
+    <div class="row"><span class="label">剩余米粒</span><span class="val" id="leftVal">100000000</span></div>
     <div class="bar"><i id="riceBar"></i></div>
   </div>
   <div class="panel" id="thirstPanel">
@@ -142,7 +142,7 @@ html,body{
 <div id="hint">点击<b>碗里的米</b>，夹一粒吃</div>
 <div id="waterArrow">水在右边 · 转头去点它</div>
 <div id="flash"></div>
-<div id="ver">v1.0.11</div>
+<div id="ver">v1.0.12</div>
 
 <div class="overlay" id="startScreen">
   <h1>干饭模拟器</h1>
@@ -191,8 +191,8 @@ const TABLE_Y = 0.86;
 const EYE_Y = TABLE_Y * 2.55;                          // ≈ 2.19
 
 const HEAD = new THREE.Vector3(0, EYE_Y, 3.18);        // 眼睛位置：坐在桌外
-let targetYaw = 0, targetPitch = -0.345;                // 视角目标
-let viewYaw = 0, viewPitch = -0.345;                    // 平滑后的实际视角
+let targetYaw = 0, targetPitch = -0.29;                // 视角目标
+let viewYaw = 0, viewPitch = -0.29;                    // 平滑后的实际视角
 
 /* =====================================================================
    灯光
@@ -561,7 +561,7 @@ if (rice.instanceColor) rice.instanceColor.needsUpdate = true;
 // 根据剩余比例算出锥体：y0=锥底高度，h=锥高，r0=锥底半径
 function computeShape(f, dip) {
   const y0 = 0.15 + 0.35 * Math.pow(f, 0.35);
-  let h = 0.66 * Math.pow(f, 0.35) * (1 - dip * 0.55);
+  let h = 0.95 * Math.pow(f, 0.35) * (1 - dip * 0.55);
   const dy = y0 - BOWL_YC;
   const r0 = Math.sqrt(Math.max(0.0016, BOWL_R * BOWL_R - dy * dy)) * 0.985;
   if (f <= 0.0000001) h = 0;
@@ -650,7 +650,7 @@ const WATER_REFILL_TIME = 2.6;       // 喝完自动续满的时长（秒）
    筷子
    ===================================================================== */
 const HAND_POS = new THREE.Vector3(1.26, TABLE_Y + 0.86, 2.30);
-const REST_TIP = new THREE.Vector3(0.52, TABLE_Y + 1.22, 0.95);
+const REST_TIP = new THREE.Vector3(0.56, TABLE_Y + 1.56, 1.00);
 const tipPos = REST_TIP.clone();
 
 const sticks = new THREE.Group();
@@ -730,7 +730,7 @@ const easeInOut = k => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 
 function pickGrain() {
   const sh = coneShape;
   const tx = 0.10, tz = 0.12;
-  const ty = TABLE_Y + sh.y0 + sh.h * 0.55;
+  const ty = TABLE_Y + sh.y0 + sh.h * 0.62;
   let best = -1, bestD = Infinity;
   for (let i = 0; i < SURF; i++) {
     if (i === hiddenIdx) continue;
@@ -797,19 +797,13 @@ const elFlash = document.getElementById('flash');
 const elMoney = document.getElementById('moneyVal');
 
 function updateHUD() {
-  elLeft.textContent = fmtCount(remaining);
+  elLeft.textContent = remaining;
   elThirst.textContent = thirst;
   elMoney.textContent = money.toFixed(2);
   elRiceBar.style.width = (remaining / TOTAL_GRAINS * 100).toFixed(3) + '%';
   elThirstBar.style.width = Math.max(0, thirst) + '%';
   elThirstBar.classList.toggle('low', thirst <= 20);
   elThirstPanel.classList.toggle('warn', thirst <= 20);
-}
-
-function fmtCount(n) {
-  if (n >= 100000000) return (n / 100000000).toFixed(2) + ' 亿';
-  if (n >= 10000) return (n / 10000).toFixed(2) + ' 万';
-  return String(n);
 }
 
 function setHint(html) { elHint.innerHTML = html; }
