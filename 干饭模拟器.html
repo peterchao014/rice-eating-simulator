@@ -152,7 +152,7 @@ html,body{
 #n-pick{grid-column:1;grid-row:2;}
 #n-thirst{grid-column:1;grid-row:1;}
 #n-value{grid-column:2;grid-row:2;}
-.treeLines{position:absolute;left:0;top:0;overflow:visible;pointer-events:none;z-index:0;}
+.treeLines{position:absolute;left:0;top:0;overflow:visible;pointer-events:none;z-index:2;}
 .treeDots{position:absolute;left:0;top:0;overflow:visible;pointer-events:none;z-index:3;}
 .node{
   position:relative;z-index:1;display:flex;flex-direction:column;
@@ -281,7 +281,7 @@ html,body{
 <div id="hint">点击<b>碗里的米</b>，夹一粒吃</div>
 <div id="waterArrow">水在右边 · 转头去点它</div>
 <div id="flash"></div>
-<!-- v1.0.22 -->
+<!-- v1.0.23 -->
 
 <div class="overlay" id="startScreen">
   <h1>干饭模拟器</h1>
@@ -1035,15 +1035,22 @@ function renderSkill() {
   drawLines();
 }
 
-// 连线：从每张卡片的正中心取一个点，两点之间直连
+// 连线：Ⅰ 的边中点 → Ⅱ / Ⅲ 的边中点，两点之间直连
 function drawLines() {
   if (!treeEl || !treeLines || !treeDots || skillMask.classList.contains('hide')) return;
   const t = treeEl.getBoundingClientRect();
-  const ctr = id => {
+  const box = id => {
     const r = document.getElementById(id).getBoundingClientRect();
-    return { x: r.left - t.left + r.width / 2, y: r.top - t.top + r.height / 2 };
+    return { x: r.left - t.left, y: r.top - t.top, w: r.width, h: r.height };
   };
-  const A = ctr('n-pick'), B = ctr('n-thirst'), C = ctr('n-value');
+  const A = box('n-pick'), B = box('n-thirst'), C = box('n-value');
+
+  // Ⅰ 指向 Ⅱ 的锚点（上边中点）、Ⅱ 的下边中点
+  const a1 = { x: A.x + A.w / 2, y: A.y };
+  const b1 = { x: B.x + B.w / 2, y: B.y + B.h };
+  // Ⅰ 指向 Ⅲ 的锚点（右边中点）、Ⅲ 的左边中点
+  const a2 = { x: A.x + A.w, y: A.y + A.h / 2 };
+  const c1 = { x: C.x, y: C.y + C.h / 2 };
 
   [treeLines, treeDots].forEach(sv => {
     sv.setAttribute('width', t.width);
@@ -1052,18 +1059,18 @@ function drawLines() {
   });
 
   const on = lvS.pick >= 1;
-  const col = on ? 'rgba(255,196,120,.85)' : 'rgba(255,205,145,.26)';
+  const col = on ? 'rgba(255,196,120,.9)' : 'rgba(255,205,145,.28)';
 
   treeLines.innerHTML =
-    '<path d="M' + A.x + ',' + A.y + ' L' + B.x + ',' + B.y + '" fill="none" stroke="' + col +
+    '<path d="M' + a1.x + ',' + a1.y + ' L' + b1.x + ',' + b1.y + '" fill="none" stroke="' + col +
     '" stroke-width="2" stroke-linecap="round"/>' +
-    '<path d="M' + A.x + ',' + A.y + ' L' + C.x + ',' + C.y + '" fill="none" stroke="' + col +
+    '<path d="M' + a2.x + ',' + a2.y + ' L' + c1.x + ',' + c1.y + '" fill="none" stroke="' + col +
     '" stroke-width="2" stroke-linecap="round"/>';
 
   const dot = p =>
-    '<circle cx="' + p.x + '" cy="' + p.y + '" r="7" fill="rgba(255,190,110,.16)"/>' +
-    '<circle cx="' + p.x + '" cy="' + p.y + '" r="3.2" fill="' + (on ? '#ffcf8a' : 'rgba(255,205,145,.45)') + '"/>';
-  treeDots.innerHTML = dot(A) + dot(B) + dot(C);
+    '<circle cx="' + p.x + '" cy="' + p.y + '" r="6" fill="rgba(255,190,110,.18)"/>' +
+    '<circle cx="' + p.x + '" cy="' + p.y + '" r="2.8" fill="' + (on ? '#ffd79b' : 'rgba(255,205,145,.5)') + '"/>';
+  treeDots.innerHTML = dot(a1) + dot(b1) + dot(a2) + dot(c1);
 }
 
 function openSkill() { skillMask.classList.remove('hide'); renderSkill(); setTimeout(drawLines, 30); }
