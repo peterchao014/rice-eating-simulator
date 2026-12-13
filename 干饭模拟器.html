@@ -230,15 +230,15 @@ html,body{
   <div class="skillSheet">
     <div class="skillHead">
       <span class="skillTitle">技 能 树</span>
-      <span class="skillSub">累计 <b id="kTot">0</b> 钾 · <b id="mgTot">0</b> 镁</span>
+      <span class="skillSub">每次夹 <b id="pickLbl">1</b> 粒米</span>
       <button class="skillClose" id="skillClose">✕</button>
     </div>
     <div class="treeScroll">
       <div class="tree">
         <div class="node" id="node1">
           <span class="nodeTag">Ⅰ · 基础</span>
-          <div class="nodeName">营养吸收</div>
-          <div class="nodeDesc" id="node1Desc">每粒米 钾 +1 · 镁 +1</div>
+          <div class="nodeName">夹米术</div>
+          <div class="nodeDesc" id="node1Desc">每级：每次多夹 1 粒</div>
           <div class="pips" id="pips"></div>
           <button class="buyBtn" id="buyBtn">升级</button>
         </div>
@@ -258,14 +258,14 @@ html,body{
         </div>
       </div>
     </div>
-    <div class="skillTip">第一次升级 0.10 金币，之后每级多 0.05</div>
+    <div class="skillTip">每级：一次多夹 1 粒 · 首级 0.10 金币，之后每级 +0.05</div>
   </div>
 </div>
 
 <div id="hint">点击<b>碗里的米</b>，夹一粒吃</div>
 <div id="waterArrow">水在右边 · 转头去点它</div>
 <div id="flash"></div>
-<!-- v1.0.16 -->
+<!-- v1.0.17 -->
 
 <div class="overlay" id="startScreen">
   <h1>干饭模拟器</h1>
@@ -805,10 +805,20 @@ for (const side of [-1, 1]) {
 }
 
 // 夹起的那粒米
-const heldGrain = new THREE.Mesh(grainGeo, new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.35 }));
-heldGrain.geometry = grainGeo.clone();
-heldGrain.visible = false;
-scene.add(heldGrain);
+// 筷子尖上夹住的一撮米（每级技能多夹一粒，最多 1+5 粒）
+const heldMat = new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.35 });
+const heldGroup = new THREE.Group();
+heldGroup.visible = false;
+scene.add(heldGroup);
+const heldMeshes = [];
+for (let i = 0; i < 6; i++) {
+  const m = new THREE.Mesh(grainGeo, heldMat);
+  m.rotation.set(i * 1.1, i * 0.7, i * 0.5);
+  m.visible = false;
+  heldGroup.add(m);
+  heldMeshes.push(m);
+}
+let heldCount = 1;               // 本次夹起几粒
 let heldScale = 0, heldScaleTarget = 0;
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -854,20 +864,27 @@ const easeInOut = k => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 
    选米
    ===================================================================== */
 // 选离筷子落点（锥体朝镜头这一侧、偏中下部）最近的那粒米
-function pickGrain() {
+function pickGrains(count) {
   const sh = coneShape;
   const tx = 0.10, tz = 0.12;
   const ty = TABLE_Y + Math.min(1.55, sh.y0 + sh.h * 0.55);
-  let best = -1, bestD = Infinity;
-  for (let i = 0; i < SURF; i++) {
-    if (i === hiddenIdx) continue;
-    const dx = surfPos[i * 3] - tx;
-    const dy = surfPos[i * 3 + 1] - ty;
-    const dz = surfPos[i * 3 + 2] - tz;
-    const d = dx * dx + dz * dz + dy * dy * 1.4;
-    if (d < bestD) { bestD = d; best = i; }
+  const list = [];
+  const used = new Set();
+  for (let k = 0; k < count; k++) {
+    let best = -1, bestD = Infinity;
+    for (let i = 0; i < SURF; i++) {
+      if (i === hiddenIdx || used.has(i)) continue;
+      const dx = surfPos[i * 3] - tx;
+      const dy = surfPos[i * 3 + 1] - ty;
+      const dz = surfPos[i * 3 + 2] - tz;
+      const d = dx * dx + dz * dz + dy * dy * 1.4;
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    if (best < 0) break;
+    used.add(best);
+    list.push(best);
   }
-  return best;
+  return list;
 }
 
 function hideGrain(i) {
@@ -938,16 +955,14 @@ function updateHUD() {
    技能树（横向，卡片 + 连线）
    ===================================================================== */
 const SKILL_MAX = 5;
-let skillLv = 0;                 // 营养吸收等级 0~5
-let kTotal = 0, mgTotal = 0;     // 累计钾 / 镁
+let skillLv = 0;                 // 夹米术等级 0~5（每次夹 1+等级 粒）
 const skillCost = lv => Math.round((0.10 + 0.05 * lv) * 100) / 100;   // 0.10 / 0.15 / 0.20 …
 
 const skillMask = document.getElementById('skillMask');
 const skillBtn = document.getElementById('skillBtn');
 const buyBtn = document.getElementById('buyBtn');
 const pipsEl = document.getElementById('pips');
-const kTotEl = document.getElementById('kTot');
-const mgTotEl = document.getElementById('mgTot');
+const pickLbl = document.getElementById('pickLbl');
 const node1El = document.getElementById('node1');
 const node1Desc = document.getElementById('node1Desc');
 
@@ -956,9 +971,8 @@ for (let i = 0; i < SKILL_MAX; i++) pipsEl.appendChild(document.createElement('i
 function renderSkill() {
   if (!skillMask) return;
   [...pipsEl.children].forEach((p, i) => p.classList.toggle('on', i < skillLv));
-  kTotEl.textContent = kTotal;
-  mgTotEl.textContent = mgTotal;
-  node1Desc.textContent = '每粒米 钾 +' + (1 + skillLv) + ' · 镁 +' + (1 + skillLv);
+  pickLbl.textContent = 1 + skillLv;
+  node1Desc.textContent = '每次夹 ' + (1 + skillLv) + ' 粒（每级 +1 粒）';
   node1El.classList.toggle('done', skillLv >= SKILL_MAX);
   skillBtn.classList.toggle('on', skillLv > 0);
 
@@ -1060,20 +1074,23 @@ function startPick() {
     blip(180, 0.15, 'square', 0.04);
     return;
   }
-  const idx = pickGrain();
-  if (idx < 0) return;
+  const n = 1 + skillLv;                       // 技能等级决定一次夹几粒
+  const idxs = pickGrains(n);
+  if (!idxs.length) return;
 
   state = S.REACH;
   refreshButtons();
 
+  const idx = idxs[0];
   const gx = surfPos[idx * 3], gy = surfPos[idx * 3 + 1], gz = surfPos[idx * 3 + 2];
   const grab = new THREE.Vector3(gx, gy + 0.055, gz + 0.05);
 
   tweenVec(tipPos, grab, 0.26, () => {
-    hideGrain(idx);
-    heldGrain.position.set(gx, gy, gz);
+    idxs.forEach(i => hideGrain(i));
+    heldCount = idxs.length;
+    heldGroup.position.set(gx, gy, gz);
     heldScale = 0.9; heldScaleTarget = 1;
-    heldGrain.visible = true;
+    heldGroup.visible = true;
     blip(880, 0.06, 'triangle', 0.05);
 
     const lift = new THREE.Vector3(gx + 0.14, gy + 0.42, gz + 0.18);
@@ -1093,20 +1110,18 @@ function startEat() {
     heldScaleTarget = 0;
     blip(420, 0.09, 'sine', 0.05);
 
-    // 结算
-    eaten++;
-    remaining--;
-    thirst = Math.max(0, thirst - THIRST_COST);
-    money = Math.round((money + MONEY_PER_GRAIN) * 100) / 100;
-    kTotal += 1 + skillLv;
-    mgTotal += 1 + skillLv;
+    // 结算（一次可能吃好几粒）
+    const n = Math.max(1, heldCount);
+    eaten += n;
+    remaining = Math.max(0, remaining - n);
+    thirst = Math.max(0, thirst - THIRST_COST * n);
+    money = Math.round((money + MONEY_PER_GRAIN * n) * 100) / 100;
     updateHUD();
-    renderSkill();
 
     restoreGrain();
 
     setTimeout(() => {
-      heldGrain.visible = false;
+      heldGroup.visible = false;
       heldScale = 0;
       tweenVec(tipPos, REST_TIP, 0.36, () => {
         state = S.IDLE;
@@ -1280,16 +1295,22 @@ function animate() {
   sticks.quaternion.setFromUnitVectors(UP, tmpDir);
 
   // 夹住的米
-  if (heldGrain.visible) {
-    // 米粒卡在两根筷子尖之间：沿筷子方向稍微往里一点，长轴横跨两个尖
-    heldGrain.position.copy(tipPos).addScaledVector(tmpDir, 0.022);
+  if (heldGroup.visible) {
+    // 米粒卡在两根筷子尖之间：沿筷子方向稍微往里一点，整撮横向排开
+    heldGroup.position.copy(tipPos).addScaledVector(tmpDir, 0.022);
     tmpPerp.crossVectors(UP, tmpDir);
     if (tmpPerp.lengthSq() < 0.0001) tmpPerp.set(0, 0, 1);
     tmpPerp.normalize();
-    heldGrain.quaternion.setFromUnitVectors(X_AXIS, tmpPerp);
+    heldGroup.quaternion.setFromUnitVectors(X_AXIS, tmpPerp);
     heldScale += (heldScaleTarget - heldScale) * Math.min(1, dt * 14);
-    heldGrain.scale.setScalar(Math.max(0.0001, heldScale));
-    if (heldScale < 0.02) heldGrain.visible = false;
+    const n = Math.max(1, heldCount);
+    heldMeshes.forEach((m, i) => {
+      if (i >= n) { m.visible = false; return; }
+      m.visible = heldScale >= 0.02;
+      m.position.set((i - (n - 1) / 2) * 0.056, ((i % 2) ? 1 : -1) * 0.011, ((i % 3) - 1) * 0.012);
+      m.scale.setScalar(Math.max(0.0001, heldScale));
+    });
+    if (heldScale < 0.02) heldGroup.visible = false;
   }
 
   // 水位 / 喝水进度（一次喝水持续 5 秒，水面匀速下降，喝完再匀速续满）
