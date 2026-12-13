@@ -54,6 +54,7 @@ html,body{
 
 /* ---------- 提示 ---------- */
 #hint{
+  display:none;
   position:fixed;left:calc(var(--sl) + 18px);bottom:calc(var(--sb) + 26px);z-index:5;
   font-size:13px;line-height:1.6;color:#e9cda6;max-width:46%;pointer-events:none;
   text-shadow:0 2px 8px rgba(0,0,0,.85);
@@ -65,6 +66,7 @@ html,body{
 
 /* ---------- 喝水方向指引 ---------- */
 #waterArrow{
+  display:none;
   position:fixed;right:calc(var(--sr) + 12px);top:50%;transform:translateY(-50%);z-index:5;
   font-size:13px;color:#8fd8ff;opacity:0;transition:opacity .3s;pointer-events:none;
   text-shadow:0 2px 10px rgba(0,0,0,.9);writing-mode:vertical-rl;letter-spacing:3px;
@@ -142,7 +144,7 @@ html,body{
 <div id="hint">点击<b>碗里的米</b>，夹一粒吃</div>
 <div id="waterArrow">水在右边 · 转头去点它</div>
 <div id="flash"></div>
-<div id="ver">v1.0.14</div>
+<!-- v1.0.15 -->
 
 <div class="overlay" id="startScreen">
   <h1>干饭模拟器</h1>
