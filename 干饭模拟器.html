@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#140f0c" />
+<title>干饭模拟器</title>
+<style>
+:root{
+  --warm:#ffcf8a;
+  --st: env(safe-area-inset-top, 0px);
+  --sb: env(safe-area-inset-bottom, 0px);
+  --sl: env(safe-area-inset-left, 0px);
+  --sr: env(safe-area-inset-right, 0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{
+  height:100%;margin:0;overflow:hidden;background:#0b0806;overscroll-behavior:none;
+  font-family:'PingFang SC','Hiragino Sans GB','Microsoft YaHei',system-ui,-apple-system,sans-serif;
+  color:#f6e8d6;user-select:none;-webkit-user-select:none;
+}
+#app{
+  position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden;
+  transform-origin:0 0;background:#0b0806;
+}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;}
+
+/* ---------- HUD ---------- */
+.hud{
+  position:fixed;left:0;right:0;top:0;padding:calc(var(--st) + 10px) calc(var(--sr) + 14px) 0 calc(var(--sl) + 14px);
+  display:flex;gap:10px;align-items:flex-start;pointer-events:none;z-index:5;
+}
+.panel{
+  flex:1;max-width:230px;background:rgba(28,19,13,.58);border:1px solid rgba(255,205,145,.16);
+  border-radius:14px;padding:8px 12px 9px;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);
+  box-shadow:0 6px 18px rgba(0,0,0,.28);
+}
+.panel .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;}
+.panel .label{font-size:11px;letter-spacing:.5px;color:#c9ae8f;}
+.panel .val{font-size:16px;font-weight:800;color:#ffe4bb;font-variant-numeric:tabular-nums;letter-spacing:.5px;}
+.bar{height:6px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:7px;}
+.bar i{display:block;height:100%;width:100%;border-radius:99px;transition:width .22s linear;}
+#riceBar{background:linear-gradient(90deg,#ffd489,#ff9a3c);}
+#thirstBar{background:linear-gradient(90deg,#7fdcff,#2f9cf5);}
+#thirstBar.low{background:linear-gradient(90deg,#ff9a6a,#f0402f);}
+.panel.warn{border-color:rgba(255,110,80,.55);box-shadow:0 0 18px rgba(255,80,60,.28);}
+
+/* 金币 */
+.panel.money{flex:0 0 auto;max-width:none;min-width:108px;padding:9px 12px 10px;}
+.panel.money .row{justify-content:flex-start;gap:7px;align-items:center;}
+.coin{display:inline-flex;width:19px;height:19px;flex:0 0 19px;}
+.coin svg{width:19px;height:19px;display:block;filter:drop-shadow(0 2px 4px rgba(0,0,0,.45));}
+#moneyVal{font-size:15px;color:#ffd98a;letter-spacing:.4px;}
+
+/* ---------- 提示 ---------- */
+#hint{
+  position:fixed;left:calc(var(--sl) + 18px);bottom:calc(var(--sb) + 26px);z-index:5;
+  font-size:13px;line-height:1.6;color:#e9cda6;max-width:46%;pointer-events:none;
+  text-shadow:0 2px 8px rgba(0,0,0,.85);
+}
+#hint b{color:#ffd08a;}
+
+/* ---------- 按钮 ---------- */
+/* ---------- 场景点击（无按钮） ---------- */
+
+/* ---------- 喝水方向指引 ---------- */
+#waterArrow{
+  position:fixed;right:calc(var(--sr) + 12px);top:50%;transform:translateY(-50%);z-index:5;
+  font-size:13px;color:#8fd8ff;opacity:0;transition:opacity .3s;pointer-events:none;
+  text-shadow:0 2px 10px rgba(0,0,0,.9);writing-mode:vertical-rl;letter-spacing:3px;
+}
+#waterArrow.show{opacity:.95;animation:slideIn 1.6s ease-in-out infinite;}
+@keyframes slideIn{0%,100%{transform:translate(0,-50%);}50%{transform:translate(6px,-50%);}}
+
+/* ---------- 蓝闪 ---------- */
+#flash{position:fixed;inset:0;background:radial-gradient(circle at 50% 60%,rgba(120,210,255,.55),rgba(30,120,200,.15) 60%,transparent 80%);opacity:0;pointer-events:none;z-index:4;transition:opacity .35s;}
+
+/* ---------- 遮罩层 ---------- */
+.overlay{
+  position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:18px;background:radial-gradient(circle at 50% 42%,rgba(70,42,22,.55),rgba(8,5,3,.92) 62%);
+  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);text-align:center;padding:24px;
+}
+.overlay.hide{opacity:0;pointer-events:none;transition:opacity .5s;}
+.overlay h1{
+  margin:0;font-size:clamp(28px,6vw,46px);letter-spacing:8px;font-weight:900;
+  background:linear-gradient(180deg,#fff2d6,#ffc46b 62%,#e07d20);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 6px 18px rgba(255,140,40,.35));
+}
+.overlay p{margin:0;font-size:13px;line-height:1.9;color:#cbb094;max-width:340px;}
+.overlay .k{color:#ffcf8a;font-weight:700;}
+.overlay .go{
+  margin-top:6px;padding:14px 46px;border-radius:99px;border:2px solid rgba(255,225,180,.8);
+  background:linear-gradient(180deg,#ffd58c,#f2913a);color:#3f2109;font-weight:900;font-size:18px;letter-spacing:4px;
+  font-family:inherit;box-shadow:0 12px 30px rgba(240,130,40,.35);cursor:pointer;
+}
+.overlay .go:active{transform:scale(.96);}
+.stat{display:flex;gap:26px;justify-content:center;margin:2px 0 4px;}
+.stat div{font-size:12px;color:#bda187;}
+.stat div b{display:block;font-size:22px;color:#ffd79b;margin-top:4px;font-variant-numeric:tabular-nums;}
+
+/* ---------- 竖屏提示 ---------- */
+
+#ver{position:fixed;right:calc(var(--sr) + 10px);bottom:calc(var(--sb) + 6px);font-size:10px;color:rgba(255,220,180,.22);z-index:5;pointer-events:none;}
+</style>
+</head>
+<body>
+<div id="app">
+<canvas id="scene"></canvas>
+<div id="loadErr" style="display:none;position:fixed;inset:0;z-index:60;background:#0b0806;color:#e6c9a3;align-items:center;justify-content:center;font-size:13px;line-height:1.9;text-align:center;padding:30px;">
+  <div>引擎加载失败，请刷新页面重试<br><span style="opacity:.6">（需要联网加载 3D 渲染库）</span></div>
+</div>
+<script>
+  window.__gameReady = false;
+  setTimeout(function(){ if(!window.__gameReady){ document.getElementById('loadErr').style.display='flex'; } }, 7000);
+</script>
+
+<div class="hud">
+  <div class="panel" id="ricePanel">
+    <div class="row"><span class="label">剩余米粒</span><span class="val" id="leftVal">10000</span></div>
+    <div class="bar"><i id="riceBar"></i></div>
+  </div>
+  <div class="panel" id="thirstPanel">
+    <div class="row"><span class="label">口渴值</span><span class="val" id="thirstVal">100</span></div>
+    <div class="bar"><i id="thirstBar"></i></div>
+  </div>
+  <div class="panel money" id="moneyPanel">
+    <div class="row">
+      <span class="coin">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="12" cy="12" r="10.2" fill="#f9cd5b" stroke="#b97d13" stroke-width="1.6"/>
+          <circle cx="12" cy="12" r="7.4" fill="none" stroke="#b97d13" stroke-width="0.9" opacity="0.55"/>
+          <text x="12" y="16.1" text-anchor="middle" font-size="10" font-weight="700" fill="#8a5707" font-family="system-ui,sans-serif">¥</text>
+        </svg>
+      </span>
+      <span class="val" id="moneyVal">0.00</span>
+    </div>
+  </div>
+</div>
+
+<div id="hint">点击<b>碗里的米</b>，夹一粒吃</div>
+<div id="waterArrow">水在右边 · 转头去点它</div>
+<div id="flash"></div>
+<div id="ver">v1.0.7</div>
+
+<div class="overlay" id="startScreen">
+  <h1>干饭模拟器</h1>
+  <p>碗里堆着 <span class="k">10000</span> 粒米。<br>
+     点一下<span class="k">碗</span>，筷子夹起一粒；再点屏幕任意处吃掉。<br>
+     每吃一粒，口渴值 <span class="k">-5</span>。<br>
+     渴了向右转头，直接点<span class="k">那杯水</span>。</p>
+  <button class="go" id="startBtn">开 饭</button>
+</div>
+
+<div class="overlay hide" id="endScreen">
+  <h1>干 饭 完 成</h1>
+  <div class="stat">
+    <div>吃掉的米<b>10000</b></div>
+    <div>用时<b id="endTime">--</b></div>
+    <div>喝水<b id="endDrink">0</b></div>
+    <div>金币<b id="endMoney">0.00</b></div>
+  </div>
+  <p>一粒不剩，碗底都能照镜子了。</p>
+  <button class="go" id="againBtn">再 来 一 碗</button>
+</div>
+
+<script type="module">
+import * as THREE from './assets/three.module.js';
+
+/* =====================================================================
+   基础渲染
+   ===================================================================== */
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0806);
+
+const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 80);
+camera.rotation.order = 'YXZ';
+
+// 桌面高度（世界坐标）；视点高度与桌面高度成正比
+const TABLE_Y = 0.86;
+const EYE_Y = TABLE_Y * 2.55;                          // ≈ 2.19
+
+const HEAD = new THREE.Vector3(0, EYE_Y, 3.40);        // 眼睛位置：坐在桌外
+let targetYaw = 0, targetPitch = -0.30;                // 视角目标
+let viewYaw = 0, viewPitch = -0.30;                    // 平滑后的实际视角
+
+/* =====================================================================
+   灯光
+   ===================================================================== */
+scene.add(new THREE.HemisphereLight(0xffe9cf, 0x2a1d14, 0.55));
+
+// 窗外天光
+const key = new THREE.DirectionalLight(0xffe6c4, 1.9);
+key.position.set(-4.5, 6.5, -7.5);
+key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024);
+key.shadow.camera.left = -5; key.shadow.camera.right = 5;
+key.shadow.camera.top = 5;  key.shadow.camera.bottom = -5;
+key.shadow.camera.near = 0.5; key.shadow.camera.far = 20;
+key.shadow.bias = -0.0009;
+key.shadow.radius = 3;
+key.target.position.set(1.0, TABLE_Y, 0);
+scene.add(key.target);
+scene.add(key);
+
+// 室内补光（偏冷，别让暗部死黑）
+const fill = new THREE.DirectionalLight(0xa9c6ff, 0.35);
+fill.position.set(5, 4, 5);
+scene.add(fill);
+
+/* =====================================================================
+   桌面
+   ===================================================================== */
+function makeWoodTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#5b3a25'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 260; i++) {
+    const a = 0.06 + Math.random() * 0.22;
+    g.strokeStyle = `rgba(${28 + Math.random() * 45},${16 + Math.random() * 26},${8 + Math.random() * 16},${a})`;
+    g.lineWidth = 0.5 + Math.random() * 3;
+    const y0 = Math.random() * 512;
+    g.beginPath();
+    g.moveTo(0, y0);
+    for (let x = 0; x <= 512; x += 24) {
+      g.lineTo(x, y0 + Math.sin(x * 0.018 + i * 0.7) * 4 + Math.sin(x * 0.005 + i) * 9);
+    }
+    g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  tex.anisotropy = 4;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// ---------- 密闭小房间 ----------
+const ROOM_W = 10.5, ROOM_D = 10.5, ROOM_H = 6.4;   // 层高是原来的两倍
+
+const floorTex = makeWoodTexture();
+floorTex.repeat.set(6, 6);
+const roomFloor = new THREE.Mesh(
+  new THREE.PlaneGeometry(ROOM_W, ROOM_D),
+  new THREE.MeshStandardMaterial({ map: floorTex, color: 0xa88a6c, roughness: 0.9 })
+);
+roomFloor.rotation.x = -Math.PI / 2;
+roomFloor.receiveShadow = true;
+scene.add(roomFloor);
+
+const ceiling = new THREE.Mesh(
+  new THREE.PlaneGeometry(ROOM_W, ROOM_D),
+  new THREE.MeshStandardMaterial({ color: 0xd9d0c3, roughness: 0.96 })
+);
+ceiling.rotation.x = Math.PI / 2;
+ceiling.position.y = ROOM_H;
+scene.add(ceiling);
+
+const wallMat = new THREE.MeshStandardMaterial({ color: 0xbfae98, roughness: 0.95 });
+function addWall(w, h, x, y, z, ry) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), wallMat);
+  m.position.set(x, y, z);
+  m.rotation.y = ry;
+  m.receiveShadow = true;
+  scene.add(m);
+  return m;
+}
+const HW = ROOM_W / 2, HD = ROOM_D / 2;
+addWall(ROOM_D, ROOM_H, -HW, ROOM_H / 2, 0, Math.PI / 2);   // 左墙
+addWall(ROOM_D, ROOM_H,  HW, ROOM_H / 2, 0, -Math.PI / 2);  // 右墙
+addWall(ROOM_W, ROOM_H, 0, ROOM_H / 2, HD, Math.PI);        // 身后墙
+
+// ---------- 后墙 + 窗户 ----------
+const WIN = { x0: -1.7, x1: 2.6, y0: 1.05, y1: 2.5 };
+const winW = WIN.x1 - WIN.x0;
+const winCX = (WIN.x0 + WIN.x1) / 2;
+
+// 后墙四块（围出窗洞）
+addWall(HW + WIN.x0, ROOM_H, (-HW + WIN.x0) / 2, ROOM_H / 2, -HD, 0);            // 左
+addWall(HW - WIN.x1, ROOM_H, (HW + WIN.x1) / 2, ROOM_H / 2, -HD, 0);             // 右
+addWall(winW, WIN.y0, winCX, WIN.y0 / 2, -HD, 0);                                 // 下
+addWall(winW, ROOM_H - WIN.y1, winCX, (ROOM_H + WIN.y1) / 2, -HD, 0);            // 上
+
+// 窗框
+const frameMat = new THREE.MeshStandardMaterial({ color: 0x4a3423, roughness: 0.75 });
+function bar(w, h, d, x, y, z) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), frameMat);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  scene.add(m);
+  return m;
+}
+const FR = 0.07, FD = 0.16;
+bar(winW + FR * 2, FR, FD, winCX, WIN.y1, -HD + 0.02);          // 上框
+bar(winW + FR * 2, FR, FD, winCX, WIN.y0, -HD + 0.02);          // 下框
+bar(FR, WIN.y1 - WIN.y0, FD, WIN.x0, (WIN.y0 + WIN.y1) / 2, -HD + 0.02);
+bar(FR, WIN.y1 - WIN.y0, FD, WIN.x1, (WIN.y0 + WIN.y1) / 2, -HD + 0.02);
+bar(0.05, WIN.y1 - WIN.y0, 0.05, winCX, (WIN.y0 + WIN.y1) / 2, -HD + 0.02);   // 竖棂
+bar(winW, 0.05, 0.05, winCX, (WIN.y0 + WIN.y1) / 2, -HD + 0.02);              // 横棂
+bar(winW + 0.5, 0.07, 0.34, winCX, WIN.y0 - 0.04, -HD + 0.16);                // 窗台
+
+// 玻璃
+const glassPane = new THREE.Mesh(
+  new THREE.PlaneGeometry(winW, WIN.y1 - WIN.y0),
+  new THREE.MeshPhysicalMaterial({
+    color: 0xdff0ff, roughness: 0.06, metalness: 0.0,
+    transparent: true, opacity: 0.10, side: THREE.DoubleSide
+  })
+);
+glassPane.position.set(winCX, (WIN.y0 + WIN.y1) / 2, -HD + 0.04);
+scene.add(glassPane);
+
+// ---------- 窗外：天空 + 草地 + 树 ----------
+function makeSkyTexture() {
+  const c = document.createElement('canvas');
+  c.width = 32; c.height = 256;
+  const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 0, 256);
+  grd.addColorStop(0, '#7fb8ea');
+  grd.addColorStop(0.55, '#bcdcf2');
+  grd.addColorStop(1, '#e8f2e4');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 32, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const sky = new THREE.Mesh(
+  new THREE.PlaneGeometry(36, 18),
+  new THREE.MeshBasicMaterial({ map: makeSkyTexture() })
+);
+sky.position.set(0, 8, -17);
+scene.add(sky);
+
+const grass = new THREE.Mesh(
+  new THREE.PlaneGeometry(36, 24),
+  new THREE.MeshStandardMaterial({ color: 0x5c8a46, roughness: 1 })
+);
+grass.rotation.x = -Math.PI / 2;
+grass.position.set(0, -0.02, -HD - 12);
+grass.receiveShadow = true;
+scene.add(grass);
+
+function makeTree(x, z, s) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.10 * s, 0.17 * s, 2.8 * s, 7),
+    new THREE.MeshStandardMaterial({ color: 0x5b4030, roughness: 1 })
+  );
+  trunk.position.y = 1.4 * s;
+  g.add(trunk);
+
+  const leafA = new THREE.MeshStandardMaterial({ color: 0x4a7a3a, roughness: 1, flatShading: true });
+  const leafB = new THREE.MeshStandardMaterial({ color: 0x63964a, roughness: 1, flatShading: true });
+  for (let i = 0; i < 4; i++) {
+    const r = (0.95 - i * 0.13) * s;
+    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), i % 2 ? leafA : leafB);
+    b.position.set((Math.random() - 0.5) * 0.4 * s, (2.5 + i * 0.42) * s, (Math.random() - 0.5) * 0.4 * s);
+    b.castShadow = true;
+    g.add(b);
+  }
+  g.position.set(x, 0, z);
+  scene.add(g);
+  return g;
+}
+makeTree(-1.4, -HD - 2.2, 1.35);
+makeTree(1.9, -HD - 3.0, 1.7);
+makeTree(4.6, -HD - 2.6, 1.15);
+makeTree(-4.2, -HD - 4.2, 1.5);
+
+// ---------- 长方形小桌（加高） ----------
+const TOP_W = 5.9;      // 长边（左右）
+const TOP_D = 3.0;      // 短边（前后）
+const TOP_CX = 1.15;    // 桌面中心 X（碗在 0，水杯在 3.15）
+const TOP_CZ = 0;
+const TOP_T = 0.12;     // 桌板厚度
+
+const woodTex = makeWoodTexture();
+woodTex.repeat.set(2.2, 1.2);
+const tableTop = new THREE.Mesh(
+  new THREE.BoxGeometry(TOP_W, TOP_T, TOP_D),
+  new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.86, metalness: 0.02 })
+);
+tableTop.position.set(TOP_CX, TABLE_Y - TOP_T / 2, TOP_CZ);
+tableTop.castShadow = true;
+tableTop.receiveShadow = true;
+scene.add(tableTop);
+
+// 桌腿（从地面撑到桌面下方）
+const legMat = new THREE.MeshStandardMaterial({ color: 0x452b19, roughness: 0.9 });
+const legH = TABLE_Y - TOP_T;
+const legGeo = new THREE.BoxGeometry(0.15, legH, 0.15);
+[[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (d) {
+  const leg = new THREE.Mesh(legGeo, legMat);
+  leg.position.set(
+    TOP_CX + d[0] * (TOP_W / 2 - 0.24),
+    legH / 2,
+    TOP_CZ + d[1] * (TOP_D / 2 - 0.24)
+  );
+  leg.castShadow = true;
+  leg.receiveShadow = true;
+  scene.add(leg);
+});
+
+// ---------- 头顶吊灯 ----------
+const LAMP_X = 0.95, LAMP_Z = 0.05;
+const lampMat = new THREE.MeshStandardMaterial({ color: 0x2f4a3c, roughness: 0.5, metalness: 0.35, side: THREE.DoubleSide });
+
+const LAMP_Y = 2.44;                       // 灯罩中心（始终吊在桌面正上方）
+const cordBottom = LAMP_Y + 0.22;
+const cordLen = Math.max(0.3, ROOM_H - cordBottom);
+
+const cord = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.012, 0.012, cordLen, 6),
+  new THREE.MeshStandardMaterial({ color: 0x24211e, roughness: 0.8 })
+);
+cord.position.set(LAMP_X, cordBottom + cordLen / 2, LAMP_Z);
+scene.add(cord);
+
+const shade = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.44, 28, 1, true), lampMat);
+shade.position.set(LAMP_X, LAMP_Y, LAMP_Z);
+shade.castShadow = false;
+scene.add(shade);
+
+const bulb = new THREE.Mesh(
+  new THREE.SphereGeometry(0.1, 16, 12),
+  new THREE.MeshStandardMaterial({ color: 0xfff0d0, emissive: 0xffcf8a, emissiveIntensity: 4, roughness: 0.3 })
+);
+bulb.position.set(LAMP_X, LAMP_Y - 0.16, LAMP_Z);
+scene.add(bulb);
+
+const lampLight = new THREE.PointLight(0xffc484, 9, 8, 2);
+lampLight.position.set(LAMP_X, LAMP_Y - 0.20, LAMP_Z);
+scene.add(lampLight);
+
+/* =====================================================================
+   碗
+   ===================================================================== */
+const BOWL_RIM = 1.245;
+
+const bowlProfile = [
+  [0.00, 0.055], [0.34, 0.055], [0.55, 0.065], [0.78, 0.11], [0.94, 0.20],
+  [1.06, 0.34], [1.15, 0.52], [1.215, 0.70], [BOWL_RIM, 0.80],
+  [1.255, 0.805], [1.245, 0.775], [1.205, 0.665], [1.155, 0.505],
+  [1.10, 0.355], [1.00, 0.235], [0.86, 0.145], [0.66, 0.10], [0.40, 0.085], [0.00, 0.082]
+].map(p => new THREE.Vector2(p[0], p[1]));
+
+const ceramic = new THREE.MeshPhysicalMaterial({
+  color: 0xf8f5ee, roughness: 0.24, metalness: 0.0,
+  clearcoat: 0.75, clearcoatRoughness: 0.16, side: THREE.DoubleSide
+});
+
+const bowl = new THREE.Mesh(new THREE.LatheGeometry(bowlProfile, 72), ceramic);
+bowl.position.y = TABLE_Y;
+bowl.castShadow = true;
+bowl.receiveShadow = true;
+scene.add(bowl);
+
+// 碗足
+const foot = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.52, 0.48, 0.07, 40),
+  new THREE.MeshPhysicalMaterial({ color: 0xf2eee6, roughness: 0.35, clearcoat: 0.4 })
+);
+foot.position.y = TABLE_Y + 0.035;
+foot.castShadow = true;
+foot.receiveShadow = true;
+scene.add(foot);
+
+// 碗口青花描边
+const rimRing = new THREE.Mesh(
+  new THREE.TorusGeometry(BOWL_RIM - 0.008, 0.014, 8, 80),
+  new THREE.MeshStandardMaterial({ color: 0x3f6fa8, roughness: 0.35, metalness: 0.1 })
+);
+rimRing.rotation.x = Math.PI / 2;
+rimRing.position.y = TABLE_Y + 0.795;
+scene.add(rimRing);
+
+/* =====================================================================
+   米饭
+   ===================================================================== */
+const N = 10000;
+const RICE_R = 1.115;
+const domeY = r => 0.56 + 0.44 * Math.pow(1 - Math.min(r / RICE_R, 1), 1.35);
+
+// 实心饭堆（防止夹出洞时看到碗底）
+const moundPts = [];
+for (let i = 0; i <= 24; i++) {
+  const r = RICE_R * (i / 24);
+  moundPts.push(new THREE.Vector2(Math.max(r, 0.001), domeY(r) - 0.012));
+}
+moundPts.push(new THREE.Vector2(RICE_R, 0.14));
+moundPts.push(new THREE.Vector2(0.001, 0.14));
+
+const mound = new THREE.Mesh(
+  new THREE.LatheGeometry(moundPts, 56),
+  new THREE.MeshStandardMaterial({ color: 0xefe6d2, roughness: 0.92, metalness: 0.0, side: THREE.DoubleSide })
+);
+mound.position.y = TABLE_Y;
+mound.receiveShadow = true;
+scene.add(mound);
+
+// 米粒几何
+const grainGeo = new THREE.CapsuleGeometry(0.0105, 0.044, 3, 6);
+grainGeo.rotateZ(Math.PI / 2);
+const grainMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0.02 });
+
+const rice = new THREE.InstancedMesh(grainGeo, grainMat, N);
+rice.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+rice.position.y = TABLE_Y;
+rice.frustumCulled = false;
+scene.add(rice);
+
+const ricePos = new Float32Array(N * 3);
+const alive = new Uint8Array(N).fill(1);
+const dummy = new THREE.Object3D();
+const tmpColor = new THREE.Color();
+
+for (let i = 0; i < N; i++) {
+  const rr = RICE_R * 0.985 * Math.pow(Math.random(), 0.62);
+  const ang = Math.random() * Math.PI * 2;
+  const x = Math.cos(ang) * rr;
+  const z = Math.sin(ang) * rr;
+  const y = domeY(rr) + (Math.random() - 0.62) * 0.045;
+
+  ricePos[i * 3] = x; ricePos[i * 3 + 1] = y; ricePos[i * 3 + 2] = z;
+
+  dummy.position.set(x, y, z);
+  dummy.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+  const s = 0.85 + Math.random() * 0.35;
+  dummy.scale.set(s, s, s);
+  dummy.updateMatrix();
+  rice.setMatrixAt(i, dummy.matrix);
+
+  const t = Math.random();
+  tmpColor.setRGB(0.86 + t * 0.10, 0.84 + t * 0.10, 0.78 + t * 0.12);
+  rice.setColorAt(i, tmpColor);
+}
+rice.instanceMatrix.needsUpdate = true;
+if (rice.instanceColor) rice.instanceColor.needsUpdate = true;
+
+/* =====================================================================
+   水杯（右侧）
+   ===================================================================== */
+const CUP_POS = new THREE.Vector3(3.15, TABLE_Y + 0.62, 0.55);
+const cup = new THREE.Group();
+cup.position.set(3.15, TABLE_Y, 0.55);
+scene.add(cup);
+
+const coaster = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.58, 0.6, 0.035, 40),
+  new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.85 })
+);
+coaster.position.y = 0.018;
+coaster.receiveShadow = true;
+cup.add(coaster);
+
+const glass = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.44, 0.375, 1.02, 40, 1, true),
+  new THREE.MeshPhysicalMaterial({
+    color: 0xdff1ff, roughness: 0.06, metalness: 0.0,
+    transparent: true, opacity: 0.26, side: THREE.DoubleSide,
+    clearcoat: 1.0, clearcoatRoughness: 0.05
+  })
+);
+glass.position.y = 0.53;
+cup.add(glass);
+
+const cupBottom = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.375, 0.375, 0.05, 40),
+  new THREE.MeshPhysicalMaterial({ color: 0xdff1ff, roughness: 0.1, transparent: true, opacity: 0.4 })
+);
+cupBottom.position.y = 0.045;
+cup.add(cupBottom);
+
+const waterGeo = new THREE.CylinderGeometry(0.405, 0.355, 0.88, 40, 1);
+waterGeo.translate(0, 0.44, 0);
+const water = new THREE.Mesh(waterGeo, new THREE.MeshPhysicalMaterial({
+  color: 0x59b8f0, roughness: 0.05, metalness: 0.0,
+  transparent: true, opacity: 0.82, transmission: 0.0,
+  clearcoat: 1.0, clearcoatRoughness: 0.02
+}));
+water.position.y = 0.07;
+water.scale.y = 1;
+cup.add(water);
+
+let waterLevel = 1, waterTarget = 1;
+
+/* =====================================================================
+   筷子
+   ===================================================================== */
+const HAND_POS = new THREE.Vector3(1.52, TABLE_Y + 0.92, 2.46);
+const REST_TIP = new THREE.Vector3(0.90, TABLE_Y + 1.38, 1.26);
+const tipPos = REST_TIP.clone();
+
+const sticks = new THREE.Group();
+scene.add(sticks);
+
+const stickMat = new THREE.MeshStandardMaterial({ color: 0x8a3f1d, roughness: 0.42, metalness: 0.05 });
+const tipMat = new THREE.MeshStandardMaterial({ color: 0xd9a54a, roughness: 0.28, metalness: 0.6 });
+
+for (const side of [-1, 1]) {
+  const stick = new THREE.Group();
+
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.011, 2.15, 9), stickMat);
+  shaft.geometry.translate(0, 1.075, 0);
+  shaft.castShadow = true;
+  stick.add(shaft);
+
+  const goldTip = new THREE.Mesh(new THREE.CylinderGeometry(0.0115, 0.011, 0.16, 9), tipMat);
+  goldTip.geometry.translate(0, 0.08, 0);
+  stick.add(goldTip);
+
+  stick.position.x = side * 0.055;
+  stick.rotation.z = -side * 0.035;
+  sticks.add(stick);
+}
+
+// 夹起的那粒米
+const heldGrain = new THREE.Mesh(grainGeo, new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.35 }));
+heldGrain.geometry = grainGeo.clone();
+heldGrain.visible = false;
+scene.add(heldGrain);
+let heldScale = 0, heldScaleTarget = 0;
+
+const UP = new THREE.Vector3(0, 1, 0);
+const tmpDir = new THREE.Vector3();
+
+/* =====================================================================
+   状态
+   ===================================================================== */
+const S = { IDLE: 'idle', REACH: 'reach', HOLD: 'hold', EAT: 'eat', RETURN: 'return' };
+let state = S.IDLE;
+
+let remaining = N;
+let eaten = 0;
+let thirst = 100;
+let drinkCount = 0;
+let cupCentered = false;
+let started = false;
+let finished = false;
+let startTime = 0;
+
+const THIRST_COST = 5;
+const THIRST_MAX = 100;
+
+/* ===== 金钱系统 =====
+   money：当前金币（保留两位小数）
+   MONEY_PER_GRAIN：每吃一粒米饭加的钱
+   想改数值/规则，直接改这两个变量即可
+   ===================================================== */
+let money = 0;
+let MONEY_PER_GRAIN = 0.01;
+
+/* =====================================================================
+   缓动
+   ===================================================================== */
+const tweens = [];
+function tweenVec(vec, to, dur, onDone) {
+  tweens.push({ vec, from: vec.clone(), to: to.clone(), t: 0, dur, onDone });
+}
+const easeInOut = k => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+
+/* =====================================================================
+   选米
+   ===================================================================== */
+const TARGET_X = 0.12, TARGET_Z = 0.18;
+let TOP_Y = 1.0;
+
+function pickGrain() {
+  let best = -1, bestScore = Infinity;
+  for (let pass = 0; pass < 3 && best < 0; pass++) {
+    const maxD2 = pass === 0 ? 0.30 : pass === 1 ? 1.2 : 99;
+    bestScore = Infinity;
+    for (let i = 0; i < N; i++) {
+      if (!alive[i]) continue;
+      const x = ricePos[i * 3], y = ricePos[i * 3 + 1], z = ricePos[i * 3 + 2];
+      const dx = x - TARGET_X, dz = z - TARGET_Z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 > maxD2) continue;
+      const score = d2 * 2.2 + (TOP_Y - y) * 3.4;
+      if (score < bestScore) { bestScore = score; best = i; }
+    }
+  }
+  return best;
+}
+
+function hideGrain(i) {
+  alive[i] = 0;
+  dummy.position.set(ricePos[i * 3], ricePos[i * 3 + 1], ricePos[i * 3 + 2]);
+  dummy.rotation.set(0, 0, 0);
+  dummy.scale.set(0, 0, 0);
+  dummy.updateMatrix();
+  rice.setMatrixAt(i, dummy.matrix);
+  rice.instanceMatrix.needsUpdate = true;
+}
+
+/* =====================================================================
+   音效（WebAudio 合成，无外部资源）
+   ===================================================================== */
+let audioCtx = null;
+function blip(freq, dur, type = 'sine', vol = 0.06) {
+  if (!audioCtx) return;
+  try {
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(Math.max(60, freq * 0.6), audioCtx.currentTime + dur);
+    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur + 0.02);
+  } catch (e) {}
+}
+function initAudio() {
+  if (audioCtx) return;
+  try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+}
+
+/* =====================================================================
+   UI
+   ===================================================================== */
+const elLeft = document.getElementById('leftVal');
+const elThirst = document.getElementById('thirstVal');
+const elRiceBar = document.getElementById('riceBar');
+const elThirstBar = document.getElementById('thirstBar');
+const elThirstPanel = document.getElementById('thirstPanel');
+const elHint = document.getElementById('hint');
+const elArrow = document.getElementById('waterArrow');
+const elFlash = document.getElementById('flash');
+const elMoney = document.getElementById('moneyVal');
+
+function updateHUD() {
+  elLeft.textContent = remaining;
+  elThirst.textContent = thirst;
+  elMoney.textContent = money.toFixed(2);
+  elRiceBar.style.width = (remaining / N * 100).toFixed(2) + '%';
+  elThirstBar.style.width = Math.max(0, thirst) + '%';
+  elThirstBar.classList.toggle('low', thirst <= 20);
+  elThirstPanel.classList.toggle('warn', thirst <= 20);
+}
+
+function setHint(html) { elHint.innerHTML = html; }
+
+function updateArrow() {
+  elArrow.classList.toggle('show', started && !finished && thirst <= 40 && !cupCentered);
+}
+const refreshButtons = updateArrow;   // 兼容旧调用点
+
+/* =====================================================================
+   动作流程
+   ===================================================================== */
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+const bowlTargets = [bowl, mound];
+
+function onTapScene(clientX, clientY) {
+  if (!started || finished) return;
+
+  if (drinking) { setHint('正在喝水，先喝完这口'); return; }
+
+  // 已经夹起一粒：点屏幕任意位置就吃掉
+  if (state === S.HOLD) { startEat(); return; }
+
+  // 屏幕坐标 -> 画面内坐标（画面可能被旋转 90°）
+  let lx, ly;
+  if (rotated) { lx = clientY; ly = screenW - clientX; }
+  else { lx = clientX; ly = clientY; }
+  ndc.set((lx / appW) * 2 - 1, -(ly / appH) * 2 + 1);
+
+  raycaster.setFromCamera(ndc, camera);
+  const bowlHits = raycaster.intersectObjects(bowlTargets, false);
+  const cupHits = raycaster.intersectObjects([cup], true);
+
+  const dCup = cupHits.length ? cupHits[0].distance : Infinity;
+  const dBowl = bowlHits.length ? bowlHits[0].distance : Infinity;
+
+  if (dCup < Infinity && dCup < dBowl) {
+    // 点到水杯
+    if (thirst >= THIRST_MAX) setHint('现在还不渴～');
+    else doDrink();
+    return;
+  }
+
+  if (dBowl < Infinity) {
+    // 点到碗里的米
+    if (state !== S.IDLE) return;
+    startPick();
+    return;
+  }
+
+  if (thirst <= 0) setHint('太渴了，去右边点那杯水');
+}
+
+function startPick() {
+  if (drinking) { setHint('正在喝水，先喝完这口'); return; }
+  if (thirst <= 0) {
+    setHint('太渴了，筷子都拿不稳了 —— 向右转头，<b>点那杯水</b>');
+    blip(180, 0.15, 'square', 0.04);
+    return;
+  }
+  const idx = pickGrain();
+  if (idx < 0) return;
+
+  state = S.REACH;
+  refreshButtons();
+
+  const gx = ricePos[idx * 3], gy = ricePos[idx * 3 + 1] + TABLE_Y, gz = ricePos[idx * 3 + 2];
+  const grab = new THREE.Vector3(gx, gy + 0.075, gz + 0.06);
+
+  tweenVec(tipPos, grab, 0.26, () => {
+    hideGrain(idx);
+    heldGrain.position.set(gx, gy + 0.04, gz);
+    heldScale = 0.9; heldScaleTarget = 1;
+    heldGrain.visible = true;
+    blip(880, 0.06, 'triangle', 0.05);
+
+    const lift = new THREE.Vector3(gx + 0.22, gy + 0.60, gz + 0.30);
+    tweenVec(tipPos, lift, 0.32, () => {
+      state = S.HOLD;
+      setHint('夹住了！再<b>点一下屏幕</b>吃掉');
+    });
+  });
+}
+
+function startEat() {
+  state = S.EAT;
+  refreshButtons();
+
+  const mouth = new THREE.Vector3(0.50, EYE_Y - 0.55, 2.45);
+  tweenVec(tipPos, mouth, 0.3, () => {
+    heldScaleTarget = 0;
+    blip(420, 0.09, 'sine', 0.05);
+
+    // 结算
+    eaten++;
+    remaining--;
+    thirst = Math.max(0, thirst - THIRST_COST);
+    money = Math.round((money + MONEY_PER_GRAIN) * 100) / 100;
+    updateHUD();
+
+    setTimeout(() => {
+      heldGrain.visible = false;
+      heldScale = 0;
+      tweenVec(tipPos, REST_TIP, 0.36, () => {
+        state = S.IDLE;
+        afterEat();
+      });
+    }, 90);
+  });
+  setHint('啊呜 ——');
+}
+
+function afterEat() {
+  if (remaining <= 0) { winGame(); return; }
+  if (thirst <= 0) {
+    setHint('口渴值见底了！向右转头，<b>点那杯水</b>');
+    refreshButtons();
+  } else if (thirst <= 20) {
+    setHint('有点渴了… 水在<b>右边</b>，转过去点它');
+    refreshButtons();
+  } else {
+    setHint('点击<b>碗里的米</b>，夹一粒吃');
+    refreshButtons();
+  }
+}
+
+const DRINK_DURATION = 5;        // 喝一次水耗时（秒）
+let drinking = false, drinkT = 0, drinkFrom = 0;
+
+function doDrink() {
+  if (thirst >= THIRST_MAX || finished || drinking) return;
+  drinking = true;
+  drinkT = 0;
+  drinkFrom = thirst;
+  drinkCount++;
+  waterTarget = 0.06;
+
+  elFlash.style.opacity = '0.5';
+  setTimeout(() => { elFlash.style.opacity = '0'; }, 520);
+
+  blip(300, 0.20, 'sine', 0.06);
+  setTimeout(() => blip(240, 0.24, 'sine', 0.05), 170);
+
+  setHint('咕咚咕咚… 正在喝水（<b>5 秒</b>）');
+  updateHUD();
+}
+
+function winGame() {
+  finished = true;
+  state = S.IDLE;
+  setHint('');
+  const sec = Math.round((performance.now() - startTime) / 1000);
+  document.getElementById('endTime').textContent =
+    Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+  document.getElementById('endDrink').textContent = drinkCount;
+  document.getElementById('endMoney').textContent = money.toFixed(2);
+  document.getElementById('endScreen').classList.remove('hide');
+  refreshButtons();
+  blip(660, 0.2, 'triangle', 0.07);
+  setTimeout(() => blip(880, 0.3, 'triangle', 0.06), 180);
+}
+
+/* =====================================================================
+   交互：拖动转视角 / 点击夹米
+   ===================================================================== */
+let pointerDown = false, lastX = 0, lastY = 0, dragDist = 0, downTime = 0;
+
+canvas.addEventListener('pointerdown', e => {
+  pointerDown = true; lastX = e.clientX; lastY = e.clientY;
+  dragDist = 0; downTime = performance.now();
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+});
+canvas.addEventListener('pointermove', e => {
+  if (!pointerDown) return;
+  const sx = e.clientX - lastX, sy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  dragDist += Math.abs(sx) + Math.abs(sy);
+  // 画面被旋转时，把屏幕位移换算回画面内的位移
+  const dx = rotated ? sy : sx;
+  const dy = rotated ? -sx : sy;
+  targetYaw -= dx * 0.0042;
+  targetPitch -= dy * 0.0042;
+  targetYaw = Math.max(-1.55, Math.min(1.15, targetYaw));
+  targetPitch = Math.max(-1.0, Math.min(0.32, targetPitch));
+});
+canvas.addEventListener('pointerup', e => {
+  if (!pointerDown) return;
+  pointerDown = false;
+  if (dragDist < 14 && performance.now() - downTime < 420) onTapScene(e.clientX, e.clientY);
+});
+canvas.addEventListener('pointercancel', () => { pointerDown = false; });
+
+
+/* =====================================================================
+   开始 / 重开
+   ===================================================================== */
+const startScreen = document.getElementById('startScreen');
+const endScreen = document.getElementById('endScreen');
+
+document.getElementById('startBtn').addEventListener('click', () => {
+  initAudio();
+  startScreen.classList.add('hide');
+  started = true;
+  startTime = performance.now();
+  setHint('点击<b>碗里的米</b>，夹一粒吃');
+  refreshButtons();
+  blip(520, 0.1, 'triangle', 0.05);
+});
+
+document.getElementById('againBtn').addEventListener('click', () => location.reload());
+
+/* =====================================================================
+   尺寸
+   ===================================================================== */
+const appEl = document.getElementById('app');
+let screenW = 0, rotated = false, appW = 1, appH = 1;
+
+function resize() {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  screenW = vw;
+
+  // 竖着拿也直接按横版渲染：整体旋转 90° 铺满屏幕
+  rotated = vh > vw;
+  const cw = rotated ? vh : vw;
+  const ch = rotated ? vw : vh;
+
+  appW = cw; appH = ch;
+  appEl.style.width = cw + 'px';
+  appEl.style.height = ch + 'px';
+  appEl.style.transform = rotated
+    ? 'translateX(' + vw + 'px) rotate(90deg)'
+    : 'none';
+
+  renderer.setSize(cw, ch, false);
+  camera.aspect = cw / ch;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 260));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', () => setTimeout(resize, 60));
+resize();
+
+/* =====================================================================
+   主循环
+   ===================================================================== */
+const clock = new THREE.Clock();
+const projV = new THREE.Vector3();
+let lastCentered = null;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  // 转角平滑
+  viewYaw += (targetYaw - viewYaw) * Math.min(1, dt * 12);
+  viewPitch += (targetPitch - viewPitch) * Math.min(1, dt * 12);
+  camera.position.copy(HEAD);
+  camera.rotation.set(viewPitch, viewYaw, 0);
+
+  // 缓动
+  for (let i = tweens.length - 1; i >= 0; i--) {
+    const t = tweens[i];
+    t.t += dt;
+    const k = easeInOut(Math.min(1, t.t / t.dur));
+    t.vec.lerpVectors(t.from, t.to, k);
+    if (t.t >= t.dur) { tweens.splice(i, 1); if (t.onDone) t.onDone(); }
+  }
+
+  // 筷子姿态
+  sticks.position.copy(tipPos);
+  tmpDir.copy(HAND_POS).sub(tipPos).normalize();
+  sticks.quaternion.setFromUnitVectors(UP, tmpDir);
+
+  // 夹住的米
+  if (heldGrain.visible) {
+    heldGrain.position.set(tipPos.x, tipPos.y + 0.035, tipPos.z);
+    heldScale += (heldScaleTarget - heldScale) * Math.min(1, dt * 14);
+    heldGrain.scale.setScalar(Math.max(0.0001, heldScale));
+    if (heldScale < 0.02) heldGrain.visible = false;
+  }
+
+  // 水位 / 喝水进度（一次喝水持续 5 秒）
+  if (drinking) {
+    drinkT += dt;
+    const k = Math.min(1, drinkT / DRINK_DURATION);
+    const v = Math.round(drinkFrom + (THIRST_MAX - drinkFrom) * k);
+    if (v !== thirst) { thirst = v; updateHUD(); }
+    waterLevel = 1 - 0.9 * k;
+    if (k >= 1) {
+      drinking = false;
+      thirst = THIRST_MAX;
+      waterTarget = 1;
+      updateHUD();
+      blip(540, 0.16, 'triangle', 0.05);
+      if (state === S.IDLE && !finished) {
+        setHint('喝饱了，口渴值回满 <b>100</b>');
+        setTimeout(() => {
+          if (state === S.IDLE && !finished) setHint('点击<b>碗里的米</b>，夹一粒吃');
+        }, 1000);
+      }
+    }
+  } else {
+    waterLevel += (waterTarget - waterLevel) * Math.min(1, dt * 4);
+  }
+  water.scale.y = Math.max(0.05, waterLevel);
+
+  // 水杯是否在视野中央
+  projV.copy(CUP_POS).project(camera);
+  cupCentered = Math.abs(projV.x) < 0.42 && Math.abs(projV.y) < 0.52 && projV.z < 1;
+  if (cupCentered !== lastCentered) {
+    lastCentered = cupCentered;
+    refreshButtons();
+    if (cupCentered && thirst < THIRST_MAX && started && !finished) {
+      setHint('水就在眼前，<b>点它</b>');
+    } else if (started && !finished && state === S.IDLE && thirst > 0) {
+      setHint('点击<b>碗里的米</b>，夹一粒吃');
+    }
+  }
+
+  renderer.render(scene, camera);
+}
+animate();
+updateHUD();
+window.__gameReady = true;
+var _le = document.getElementById('loadErr'); if (_le) _le.style.display = 'none';
+</script>
+</div>
+</body>
+</html>
