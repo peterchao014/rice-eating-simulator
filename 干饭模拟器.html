@@ -142,7 +142,7 @@ html,body{
 <div id="hint">点击<b>碗里的米</b>，夹一粒吃</div>
 <div id="waterArrow">水在右边 · 转头去点它</div>
 <div id="flash"></div>
-<div id="ver">v1.0.8</div>
+<div id="ver">v1.0.9</div>
 
 <div class="overlay" id="startScreen">
   <h1>干饭模拟器</h1>
@@ -614,17 +614,18 @@ const tipMat = new THREE.MeshStandardMaterial({ color: 0xd9a54a, roughness: 0.28
 for (const side of [-1, 1]) {
   const stick = new THREE.Group();
 
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.011, 2.15, 9), stickMat);
-  shaft.geometry.translate(0, 1.075, 0);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.011, 2.0, 9), stickMat);
+  shaft.geometry.translate(0, 1.0, 0);
   shaft.castShadow = true;
   stick.add(shaft);
 
-  const goldTip = new THREE.Mesh(new THREE.CylinderGeometry(0.0115, 0.011, 0.16, 9), tipMat);
-  goldTip.geometry.translate(0, 0.08, 0);
+  const goldTip = new THREE.Mesh(new THREE.CylinderGeometry(0.0115, 0.011, 0.15, 9), tipMat);
+  goldTip.geometry.translate(0, 0.075, 0);
   stick.add(goldTip);
 
-  stick.position.x = side * 0.055;
-  stick.rotation.z = -side * 0.035;
+  // 两根等长：尖端几乎并拢，只在下端分开一点点，上端成 V 形
+  stick.position.x = side * 0.012;
+  stick.rotation.z = -side * 0.030;
   sticks.add(stick);
 }
 
