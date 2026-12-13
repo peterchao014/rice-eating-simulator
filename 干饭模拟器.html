@@ -142,7 +142,7 @@ html,body{
 <div id="hint">点击<b>碗里的米</b>，夹一粒吃</div>
 <div id="waterArrow">水在右边 · 转头去点它</div>
 <div id="flash"></div>
-<div id="ver">v1.0.7</div>
+<div id="ver">v1.0.8</div>
 
 <div class="overlay" id="startScreen">
   <h1>干饭模拟器</h1>
@@ -415,12 +415,13 @@ const legGeo = new THREE.BoxGeometry(0.15, legH, 0.15);
 });
 
 // ---------- 头顶吊灯 ----------
-const LAMP_X = 0.95, LAMP_Z = 0.05;
+const LAMP_X = TOP_CX, LAMP_Z = TOP_CZ;    // 正对桌子中心
 const lampMat = new THREE.MeshStandardMaterial({ color: 0x2f4a3c, roughness: 0.5, metalness: 0.35, side: THREE.DoubleSide });
 
-const LAMP_Y = 2.44;                       // 灯罩中心（始终吊在桌面正上方）
+const CORD_LEN = 1.05;                      // 吊绳长度（短一点，灯靠近天花板）
+const LAMP_Y = ROOM_H - CORD_LEN - 0.22;    // 灯罩中心
 const cordBottom = LAMP_Y + 0.22;
-const cordLen = Math.max(0.3, ROOM_H - cordBottom);
+const cordLen = CORD_LEN;
 
 const cord = new THREE.Mesh(
   new THREE.CylinderGeometry(0.012, 0.012, cordLen, 6),
@@ -441,7 +442,7 @@ const bulb = new THREE.Mesh(
 bulb.position.set(LAMP_X, LAMP_Y - 0.16, LAMP_Z);
 scene.add(bulb);
 
-const lampLight = new THREE.PointLight(0xffc484, 9, 8, 2);
+const lampLight = new THREE.PointLight(0xffc484, 46, 16, 2);
 lampLight.position.set(LAMP_X, LAMP_Y - 0.20, LAMP_Z);
 scene.add(lampLight);
 
@@ -635,7 +636,9 @@ scene.add(heldGrain);
 let heldScale = 0, heldScaleTarget = 0;
 
 const UP = new THREE.Vector3(0, 1, 0);
+const X_AXIS = new THREE.Vector3(1, 0, 0);
 const tmpDir = new THREE.Vector3();
+const tmpPerp = new THREE.Vector3();
 
 /* =====================================================================
    状态
@@ -822,7 +825,7 @@ function startPick() {
 
   tweenVec(tipPos, grab, 0.26, () => {
     hideGrain(idx);
-    heldGrain.position.set(gx, gy + 0.04, gz);
+    heldGrain.position.set(gx, gy, gz);
     heldScale = 0.9; heldScaleTarget = 1;
     heldGrain.visible = true;
     blip(880, 0.06, 'triangle', 0.05);
@@ -1027,7 +1030,12 @@ function animate() {
 
   // 夹住的米
   if (heldGrain.visible) {
-    heldGrain.position.set(tipPos.x, tipPos.y + 0.035, tipPos.z);
+    // 米粒卡在两根筷子尖之间：沿筷子方向稍微往里一点，长轴横跨两个尖
+    heldGrain.position.copy(tipPos).addScaledVector(tmpDir, 0.022);
+    tmpPerp.crossVectors(UP, tmpDir);
+    if (tmpPerp.lengthSq() < 0.0001) tmpPerp.set(0, 0, 1);
+    tmpPerp.normalize();
+    heldGrain.quaternion.setFromUnitVectors(X_AXIS, tmpPerp);
     heldScale += (heldScaleTarget - heldScale) * Math.min(1, dt * 14);
     heldGrain.scale.setScalar(Math.max(0.0001, heldScale));
     if (heldScale < 0.02) heldGrain.visible = false;
