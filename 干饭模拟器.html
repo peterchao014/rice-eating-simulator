@@ -152,7 +152,6 @@ html,body{
 #n-pick{grid-column:1;grid-row:2;}
 #n-thirst{grid-column:1;grid-row:1;}
 #n-value{grid-column:2;grid-row:2;}
-.treeLines{position:absolute;left:0;top:0;overflow:visible;pointer-events:none;z-index:0;}
 .node{
   position:relative;z-index:1;display:flex;flex-direction:column;
   padding:8px 9px;border-radius:13px;
@@ -245,7 +244,6 @@ html,body{
     </div>
     <div class="treeScroll">
       <div class="tree" id="tree">
-        <svg class="treeLines" id="treeLines"></svg>
 
         <div class="node" id="n-pick" data-k="pick">
           <span class="nodeTag">Ⅰ</span>
@@ -279,7 +277,7 @@ html,body{
 <div id="hint">点击<b>碗里的米</b>，夹一粒吃</div>
 <div id="waterArrow">水在右边 · 转头去点它</div>
 <div id="flash"></div>
-<!-- v1.0.24 -->
+<!-- v1.0.25 -->
 
 <div class="overlay" id="startScreen">
   <h1>干饭模拟器</h1>
@@ -990,7 +988,6 @@ const isUnlocked = k => k === 'pick' || lvS.pick >= 1;
 const skillMask = document.getElementById('skillMask');
 const skillBtn = document.getElementById('skillBtn');
 const treeEl = document.getElementById('tree');
-const treeLines = document.getElementById('treeLines');
 const pickLbl = document.getElementById('pickLbl');
 const valLbl = document.getElementById('valLbl');
 
@@ -1029,34 +1026,9 @@ function renderSkill() {
   pickLbl.textContent = 1 + lvS.pick;
   valLbl.textContent = grainVal().toFixed(2);
   skillBtn.classList.toggle('on', lvS.pick + lvS.thirst + lvS.value > 0);
-  drawLines();
 }
 
-// 连线：从每张卡片的正中间取点，两点之间直连（线在卡片下层）
-function drawLines() {
-  if (!treeEl || !treeLines || skillMask.classList.contains('hide')) return;
-  const t = treeEl.getBoundingClientRect();
-  const ctr = id => {
-    const r = document.getElementById(id).getBoundingClientRect();
-    return { x: r.left - t.left + r.width / 2, y: r.top - t.top + r.height / 2 };
-  };
-  const A = ctr('n-pick'), B = ctr('n-thirst'), C = ctr('n-value');
-
-  treeLines.setAttribute('width', t.width);
-  treeLines.setAttribute('height', t.height);
-  treeLines.setAttribute('viewBox', '0 0 ' + t.width + ' ' + t.height);
-
-  const on = lvS.pick >= 1;
-  const col = on ? 'rgba(255,196,120,.9)' : 'rgba(255,205,145,.3)';
-
-  treeLines.innerHTML =
-    '<path d="M' + A.x + ',' + A.y + ' L' + B.x + ',' + B.y + '" fill="none" stroke="' + col +
-    '" stroke-width="2" stroke-linecap="round"/>' +
-    '<path d="M' + A.x + ',' + A.y + ' L' + C.x + ',' + C.y + '" fill="none" stroke="' + col +
-    '" stroke-width="2" stroke-linecap="round"/>';
-}
-
-function openSkill() { skillMask.classList.remove('hide'); renderSkill(); setTimeout(drawLines, 30); }
+function openSkill() { skillMask.classList.remove('hide'); renderSkill(); }
 function closeSkill() { skillMask.classList.add('hide'); }
 
 function doUpgrade(k) {
@@ -1092,7 +1064,6 @@ treeEl.addEventListener('click', e => {
   e.stopPropagation();
   doUpgrade(b.dataset.k);
 });
-window.addEventListener('resize', () => setTimeout(drawLines, 60));
 renderSkill();
 
 function setHint(html) { elHint.innerHTML = html; }
