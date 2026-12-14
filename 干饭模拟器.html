@@ -295,7 +295,7 @@ html,body{
 <div id="hint">点击<b>碗里的米</b>，夹一粒吃</div>
 <div id="waterArrow">水在右边 · 转头去点它</div>
 <div id="flash"></div>
-<!-- v1.0.27 -->
+<!-- v1.0.28 -->
 
 <div class="overlay" id="startScreen">
   <h1>干饭模拟器</h1>
@@ -838,25 +838,49 @@ for (const side of [-1, 1]) {
 const spoon = new THREE.Group();
 spoon.visible = false;
 scene.add(spoon);
-const spoonMat = new THREE.MeshStandardMaterial({ color: 0xd6dbe2, roughness: 0.3, metalness: 0.72 });
+
+const spoonMat = new THREE.MeshStandardMaterial({ color: 0xe3e9f0, roughness: 0.34, metalness: 0.45 });
+const dishMat = new THREE.MeshStandardMaterial({ color: 0xdfe6ee, roughness: 0.3, metalness: 0.42, side: THREE.DoubleSide });
 
 const spoonHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.018, 1.86, 12), spoonMat);
 spoonHandle.geometry.translate(0, 0.93, 0);
 spoonHandle.castShadow = true;
 spoon.add(spoonHandle);
 
-const spoonBowl = new THREE.Mesh(new THREE.SphereGeometry(0.135, 18, 14), spoonMat);
-spoonBowl.scale.set(1.0, 0.46, 1.28);
-spoonBowl.position.set(0, 0.055, 0.10);
-spoonBowl.castShadow = true;
-spoon.add(spoonBowl);
+// 平底勺的勺头：底部是平的圆盘，四周浅弧往上收（🥄 那种）
+const dishGroup = new THREE.Group();
+dishGroup.position.set(0, 0.11, 0);
+dishGroup.scale.setScalar(1.22);
+spoon.add(dishGroup);
 
-// 勺口边缘的一圈亮边
-const spoonRim = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.010, 8, 26), spoonMat);
-spoonRim.scale.set(1.0, 1.28, 1.0);
-spoonRim.rotation.x = Math.PI / 2;
-spoonRim.position.set(0, 0.117, 0.10);
-spoon.add(spoonRim);
+const dishProfile = [
+  new THREE.Vector2(0.000, 0.000),
+  new THREE.Vector2(0.050, 0.000),
+  new THREE.Vector2(0.090, 0.005),
+  new THREE.Vector2(0.116, 0.017),
+  new THREE.Vector2(0.132, 0.034),
+  new THREE.Vector2(0.140, 0.050)
+];
+const dishShell = new THREE.Mesh(new THREE.LatheGeometry(dishProfile, 36), dishMat);
+dishShell.scale.set(1.0, 1.0, 1.3);
+dishShell.castShadow = true;
+dishGroup.add(dishShell);
+
+const dishBottom = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.092, 0.014, 30), dishMat);
+dishBottom.scale.set(1.0, 1.0, 1.3);
+dishBottom.position.y = 0.006;
+dishGroup.add(dishBottom);
+
+const dishRim = new THREE.Mesh(new THREE.TorusGeometry(0.140, 0.008, 8, 32), dishMat);
+dishRim.scale.set(1.0, 1.3, 1.0);
+dishRim.rotation.x = Math.PI / 2;
+dishRim.position.y = 0.050;
+dishGroup.add(dishRim);
+
+// 勺口始终朝上（手端着勺子的感觉）
+const UP_TILT = new THREE.Vector3(0, 1, 0.5).normalize();
+const qW = new THREE.Quaternion();
+const dishCenter = new THREE.Vector3();
 
 // 夹起的那粒米
 // 筷子尖上夹住的一撮米（每级技能多夹一粒，最多 1+5 粒）
@@ -1406,25 +1430,35 @@ function animate() {
   sticks.quaternion.setFromUnitVectors(UP, tmpDir);
   spoon.position.copy(tipPos);
   spoon.quaternion.copy(sticks.quaternion);
+  if (spoon.visible) {
+    // 勺头绕自身轴转一下，让勺口朝上（不跟着手腕翻）
+    qW.setFromUnitVectors(UP, UP_TILT);
+    dishGroup.quaternion.copy(spoon.quaternion).invert().multiply(qW);
+    dishCenter.copy(tipPos).addScaledVector(tmpDir, 0.11).addScaledVector(UP_TILT, 0.034);
+  }
 
   // 夹住的米
   if (heldGroup.visible) {
     // 米粒卡在两根筷子尖之间：沿筷子方向稍微往里一点，整撮横向排开
     if (lvT.tool >= 1) {
-      // 舀进勺心
-      tmpPerp.set(0, 0.125, 0.10).applyQuaternion(spoon.quaternion);
-      heldGroup.position.copy(tipPos).add(tmpPerp);
+      // 舀进平底勺的勺心，米粒平面与勺口平行
+      heldGroup.position.copy(dishCenter);
+      heldGroup.quaternion.copy(qW);
     } else {
       heldGroup.position.copy(tipPos).addScaledVector(tmpDir, 0.022);
     }
-    tmpPerp.crossVectors(UP, tmpDir);
-    if (tmpPerp.lengthSq() < 0.0001) tmpPerp.set(0, 0, 1);
-    tmpPerp.normalize();
-    heldGroup.quaternion.setFromUnitVectors(X_AXIS, tmpPerp);
+    if (lvT.tool < 1) {
+      tmpPerp.crossVectors(UP, tmpDir);
+      if (tmpPerp.lengthSq() < 0.0001) tmpPerp.set(0, 0, 1);
+      tmpPerp.normalize();
+      heldGroup.quaternion.setFromUnitVectors(X_AXIS, tmpPerp);
+    }
     heldScale += (heldScaleTarget - heldScale) * Math.min(1, dt * 14);
     const n = Math.max(1, heldCount);
-    const perRow = lvT.tool >= 1 ? 6 : n;         // 勺子每排 6 粒，筷子就一串
+    const sp = lvT.tool >= 1;
+    const perRow = sp ? 5 : n;                    // 勺子每排 5 粒堆进勺心，筷子就一串
     const rows = Math.ceil(n / perRow);
+    const stepX = sp ? 0.027 : 0.034;
     heldMeshes.forEach((m, i) => {
       if (i >= n) { m.visible = false; return; }
       m.visible = heldScale >= 0.02;
@@ -1433,9 +1467,9 @@ function animate() {
       const c = i - r * perRow;
       // 紧贴着叠，间距小于米粒长度 → 互相重叠、不散开
       m.position.set(
-        (c - (inRow - 1) / 2) * 0.034,
-        ((c % 2) ? 1 : -1) * 0.005 - r * 0.026,
-        rows > 1 ? (r % 2 ? 0.012 : -0.012) : 0
+        (c - (inRow - 1) / 2) * stepX,
+        ((c % 2) ? 1 : -1) * 0.005 - r * 0.024,
+        (rows > 1 && sp) ? (r % 2 ? 0.022 : -0.022) : 0
       );
       m.scale.setScalar(Math.max(0.0001, heldScale));
     });
