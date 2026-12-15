@@ -295,7 +295,7 @@ html,body{
 <div id="hint">点击<b>碗里的米</b>，夹一粒吃</div>
 <div id="waterArrow">水在右边 · 转头去点它</div>
 <div id="flash"></div>
-<!-- v1.0.29 -->
+<!-- v1.0.30 -->
 
 <div class="overlay" id="startScreen">
   <h1>干饭模拟器</h1>
@@ -839,48 +839,63 @@ const spoon = new THREE.Group();
 spoon.visible = false;
 scene.add(spoon);
 
-const spoonMat = new THREE.MeshStandardMaterial({ color: 0xe3e9f0, roughness: 0.34, metalness: 0.45 });
-const dishMat = new THREE.MeshStandardMaterial({ color: 0xdfe6ee, roughness: 0.3, metalness: 0.42, side: THREE.DoubleSide });
+const spoonMat = new THREE.MeshStandardMaterial({ color: 0xf2f6fa, roughness: 0.38, metalness: 0.12 });
+const dishMat = new THREE.MeshStandardMaterial({ color: 0xf0f5fa, roughness: 0.36, metalness: 0.12, side: THREE.DoubleSide });
 
-const spoonHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.018, 1.86, 12), spoonMat);
-spoonHandle.geometry.translate(0, 0.93, 0);
+// 勺柄：从勺头下面长出来，越靠勺头越细，接头藏在勺底下方 → 没有凸起
+const HANDLE_BOTTOM = 0.13;
+const spoonHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.0095, 1.76, 14), spoonMat);
+spoonHandle.geometry.translate(0, 0.88 + HANDLE_BOTTOM, 0);
 spoonHandle.castShadow = true;
 spoon.add(spoonHandle);
 
-// 平底勺的勺头：底部是平的圆盘，四周浅弧往上收（🥄 那种）
+// 勺头：椭圆形 + 尖头，平底
 const dishGroup = new THREE.Group();
-dishGroup.position.set(0, 0.11, 0);
-dishGroup.scale.setScalar(1.22);
+dishGroup.position.set(0, 0.10, 0);
+dishGroup.scale.setScalar(1.28);
 spoon.add(dishGroup);
 
-const dishProfile = [
-  new THREE.Vector2(0.000, 0.000),
-  new THREE.Vector2(0.050, 0.000),
-  new THREE.Vector2(0.090, 0.005),
-  new THREE.Vector2(0.116, 0.017),
-  new THREE.Vector2(0.132, 0.034),
-  new THREE.Vector2(0.140, 0.050)
-];
-const dishShell = new THREE.Mesh(new THREE.LatheGeometry(dishProfile, 36), dishMat);
-dishShell.scale.set(1.0, 1.0, 1.3);
-dishShell.castShadow = true;
-dishGroup.add(dishShell);
+// 尖头椭圆轮廓（前端在 +y，bezier 把舌尖收尖）
+function spoonOutline(k) {
+  const W = 0.078 * k, Lf = 0.118 * k, Lb = 0.086 * k;
+  const sh = new THREE.Shape();
+  sh.moveTo(0, Lf);                                    // 尖头
+  sh.bezierCurveTo(W * 0.16, Lf * 0.995, W * 0.74, Lf * 0.62, W, Lf * 0.10);
+  sh.bezierCurveTo(W * 1.02, -Lb * 0.52, W * 0.56, -Lb, 0, -Lb);
+  sh.bezierCurveTo(-W * 0.56, -Lb, -W * 1.02, -Lb * 0.52, -W, Lf * 0.10);
+  sh.bezierCurveTo(-W * 0.74, Lf * 0.62, -W * 0.16, Lf * 0.995, 0, Lf);
+  return sh;
+}
 
-const dishBottom = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.092, 0.014, 30), dishMat);
-dishBottom.scale.set(1.0, 1.0, 1.3);
-dishBottom.position.y = 0.006;
+const wallShape = spoonOutline(1);
+wallShape.holes.push(new THREE.Path(spoonOutline(0.84).getPoints(48)));
+const wallGeo = new THREE.ExtrudeGeometry(wallShape, {
+  depth: 0.022, curveSegments: 30, bevelEnabled: true,
+  bevelSize: 0.007, bevelThickness: 0.007, bevelSegments: 3
+});
+wallGeo.rotateX(-Math.PI / 2);      // 躺平：挤出方向变 +y，前端 +y 变 -z
+const dishWall = new THREE.Mesh(wallGeo, dishMat);
+dishWall.position.y = 0.010;
+dishWall.castShadow = true;
+dishGroup.add(dishWall);
+
+const bottomGeo = new THREE.ExtrudeGeometry(spoonOutline(0.90), {
+  depth: 0.010, curveSegments: 30, bevelEnabled: true,
+  bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2
+});
+bottomGeo.rotateX(-Math.PI / 2);
+const dishBottom = new THREE.Mesh(bottomGeo, dishMat);
+dishBottom.position.y = 0.008;
 dishGroup.add(dishBottom);
 
-const dishRim = new THREE.Mesh(new THREE.TorusGeometry(0.140, 0.008, 8, 32), dishMat);
-dishRim.scale.set(1.0, 1.3, 1.0);
-dishRim.rotation.x = Math.PI / 2;
-dishRim.position.y = 0.050;
-dishGroup.add(dishRim);
-
-// 勺口始终朝上（手端着勺子的感觉）
-const UP_TILT = new THREE.Vector3(0, 1, 0.5).normalize();
+// 勺口朝上
+const UP_TILT = new THREE.Vector3(0, 0.86, 1.0).normalize();
 const qW = new THREE.Quaternion();
 const dishCenter = new THREE.Vector3();
+const axX = new THREE.Vector3();
+const axY = new THREE.Vector3();
+const axZ = new THREE.Vector3();
+const basisM = new THREE.Matrix4();
 
 // 夹起的那粒米
 // 筷子尖上夹住的一撮米（每级技能多夹一粒，最多 1+5 粒）
@@ -1431,10 +1446,14 @@ function animate() {
   spoon.position.copy(tipPos);
   spoon.quaternion.copy(sticks.quaternion);
   if (spoon.visible) {
-    // 勺头绕自身轴转一下，让勺口朝上（不跟着手腕翻）
-    qW.setFromUnitVectors(UP, UP_TILT);
+    // 勺头姿态：+Y 朝上、-Z 指向前方（勺尖朝着饭），跟手腕角度无关
+    axZ.copy(tmpDir).normalize();                       // Z 轴 = 朝向手
+    axX.crossVectors(UP_TILT, axZ).normalize();         // X = Y × Z
+    axY.crossVectors(axZ, axX).normalize();             // Y = Z × X
+    basisM.makeBasis(axX, axY, axZ);
+    qW.setFromRotationMatrix(basisM);
     dishGroup.quaternion.copy(spoon.quaternion).invert().multiply(qW);
-    dishCenter.copy(tipPos).addScaledVector(tmpDir, 0.11).addScaledVector(UP_TILT, 0.034);
+    dishCenter.copy(tipPos).addScaledVector(tmpDir, 0.10).addScaledVector(axY, 0.032);
   }
 
   // 夹住的米
