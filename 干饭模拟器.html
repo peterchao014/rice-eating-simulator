@@ -295,7 +295,7 @@ html,body{
 <div id="hint">点击<b>碗里的米</b>，夹一粒吃</div>
 <div id="waterArrow">水在右边 · 转头去点它</div>
 <div id="flash"></div>
-<!-- v1.0.30 -->
+<!-- v1.0.31 -->
 
 <div class="overlay" id="startScreen">
   <h1>干饭模拟器</h1>
@@ -839,25 +839,47 @@ const spoon = new THREE.Group();
 spoon.visible = false;
 scene.add(spoon);
 
-const spoonMat = new THREE.MeshStandardMaterial({ color: 0xf2f6fa, roughness: 0.38, metalness: 0.12 });
-const dishMat = new THREE.MeshStandardMaterial({ color: 0xf0f5fa, roughness: 0.36, metalness: 0.12, side: THREE.DoubleSide });
+// 简易环境贴图：给金属反射用（上亮下暗，像屋里的光）
+function makeSkyCube() {
+  const face = (top, bottom) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const grd = g.createLinearGradient(0, 0, 0, 64);
+    grd.addColorStop(0, top); grd.addColorStop(1, bottom);
+    g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+    return c;
+  };
+  const side = face('#fff6e6', '#4a3220');
+  const cube = new THREE.CubeTexture([side, side, face('#ffffff', '#d8cbb8'), face('#6a5540', '#2a1d13'), side, side]);
+  cube.needsUpdate = true;
+  return cube;
+}
+const SKY_CUBE = makeSkyCube();
+
+const spoonMat = new THREE.MeshStandardMaterial({
+  color: 0x9aa5b1, roughness: 0.22, metalness: 0.92, envMap: SKY_CUBE, envMapIntensity: 0.8
+});
+const dishMat = new THREE.MeshStandardMaterial({
+  color: 0x9aa5b1, roughness: 0.2, metalness: 0.92, envMap: SKY_CUBE, envMapIntensity: 0.85, side: THREE.DoubleSide
+});
 
 // 勺柄：从勺头下面长出来，越靠勺头越细，接头藏在勺底下方 → 没有凸起
-const HANDLE_BOTTOM = 0.13;
-const spoonHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.0095, 1.76, 14), spoonMat);
-spoonHandle.geometry.translate(0, 0.88 + HANDLE_BOTTOM, 0);
+const HANDLE_BOTTOM = 0.105;
+const spoonHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.0075, 1.50, 14), spoonMat);
+spoonHandle.geometry.translate(0, 0.75 + HANDLE_BOTTOM, 0);
 spoonHandle.castShadow = true;
 spoon.add(spoonHandle);
 
 // 勺头：椭圆形 + 尖头，平底
 const dishGroup = new THREE.Group();
-dishGroup.position.set(0, 0.10, 0);
-dishGroup.scale.setScalar(1.28);
+dishGroup.position.set(0, 0.082, 0);
+dishGroup.scale.setScalar(1.0);
 spoon.add(dishGroup);
 
 // 尖头椭圆轮廓（前端在 +y，bezier 把舌尖收尖）
 function spoonOutline(k) {
-  const W = 0.078 * k, Lf = 0.118 * k, Lb = 0.086 * k;
+  const W = 0.070 * k, Lf = 0.100 * k, Lb = 0.078 * k;
   const sh = new THREE.Shape();
   sh.moveTo(0, Lf);                                    // 尖头
   sh.bezierCurveTo(W * 0.16, Lf * 0.995, W * 0.74, Lf * 0.62, W, Lf * 0.10);
@@ -870,22 +892,22 @@ function spoonOutline(k) {
 const wallShape = spoonOutline(1);
 wallShape.holes.push(new THREE.Path(spoonOutline(0.84).getPoints(48)));
 const wallGeo = new THREE.ExtrudeGeometry(wallShape, {
-  depth: 0.022, curveSegments: 30, bevelEnabled: true,
-  bevelSize: 0.007, bevelThickness: 0.007, bevelSegments: 3
+  depth: 0.013, curveSegments: 30, bevelEnabled: true,
+  bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2
 });
 wallGeo.rotateX(-Math.PI / 2);      // 躺平：挤出方向变 +y，前端 +y 变 -z
 const dishWall = new THREE.Mesh(wallGeo, dishMat);
-dishWall.position.y = 0.010;
+dishWall.position.y = 0.006;
 dishWall.castShadow = true;
 dishGroup.add(dishWall);
 
 const bottomGeo = new THREE.ExtrudeGeometry(spoonOutline(0.90), {
-  depth: 0.010, curveSegments: 30, bevelEnabled: true,
-  bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2
+  depth: 0.007, curveSegments: 30, bevelEnabled: true,
+  bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: 2
 });
 bottomGeo.rotateX(-Math.PI / 2);
 const dishBottom = new THREE.Mesh(bottomGeo, dishMat);
-dishBottom.position.y = 0.008;
+dishBottom.position.y = 0.004;
 dishGroup.add(dishBottom);
 
 // 勺口朝上
@@ -1453,7 +1475,7 @@ function animate() {
     basisM.makeBasis(axX, axY, axZ);
     qW.setFromRotationMatrix(basisM);
     dishGroup.quaternion.copy(spoon.quaternion).invert().multiply(qW);
-    dishCenter.copy(tipPos).addScaledVector(tmpDir, 0.10).addScaledVector(axY, 0.032);
+    dishCenter.copy(tipPos).addScaledVector(tmpDir, 0.082).addScaledVector(axY, 0.026);
   }
 
   // 夹住的米
@@ -1475,9 +1497,9 @@ function animate() {
     heldScale += (heldScaleTarget - heldScale) * Math.min(1, dt * 14);
     const n = Math.max(1, heldCount);
     const sp = lvT.tool >= 1;
-    const perRow = sp ? 5 : n;                    // 勺子每排 5 粒堆进勺心，筷子就一串
+    const perRow = sp ? 4 : n;                    // 勺子每排 4 粒堆进勺心，筷子就一串
     const rows = Math.ceil(n / perRow);
-    const stepX = sp ? 0.027 : 0.034;
+    const stepX = sp ? 0.021 : 0.034;
     heldMeshes.forEach((m, i) => {
       if (i >= n) { m.visible = false; return; }
       m.visible = heldScale >= 0.02;
@@ -1487,8 +1509,8 @@ function animate() {
       // 紧贴着叠，间距小于米粒长度 → 互相重叠、不散开
       m.position.set(
         (c - (inRow - 1) / 2) * stepX,
-        ((c % 2) ? 1 : -1) * 0.005 - r * 0.024,
-        (rows > 1 && sp) ? (r % 2 ? 0.022 : -0.022) : 0
+        ((c % 2) ? 1 : -1) * 0.004 - r * 0.017,
+        (rows > 1 && sp) ? (r % 2 ? 0.016 : -0.016) : 0
       );
       m.scale.setScalar(Math.max(0.0001, heldScale));
     });
