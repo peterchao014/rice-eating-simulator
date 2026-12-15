@@ -295,7 +295,7 @@ html,body{
 <div id="hint">点击<b>碗里的米</b>，夹一粒吃</div>
 <div id="waterArrow">水在右边 · 转头去点它</div>
 <div id="flash"></div>
-<!-- v1.0.32 -->
+<!-- v1.0.33 -->
 
 <div class="overlay" id="startScreen">
   <h1>干饭模拟器</h1>
@@ -865,38 +865,59 @@ const dishMat = new THREE.MeshStandardMaterial({
 });
 
 // 勺柄：从勺头下面长出来，越靠勺头越细，接头藏在勺底下方 → 没有凸起
-const HANDLE_BOTTOM = 0.088;
-const spoonHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.010, 1.14, 16), spoonMat);
-spoonHandle.geometry.translate(0, 0.57 + HANDLE_BOTTOM, 0);
-spoonHandle.scale.set(1.75, 1, 0.45);      // 压扁：宽而薄的手柄
+const HANDLE_BOTTOM = 0.070;
+const spoonHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.009, 0.92, 16), spoonMat);
+spoonHandle.geometry.translate(0, 0.46 + HANDLE_BOTTOM, 0);
+spoonHandle.scale.set(2.1, 1, 0.36);       // 更扁的宽片手柄
 spoonHandle.castShadow = true;
 spoon.add(spoonHandle);
 
 // 勺头：椭圆形 + 尖头，平底
 const dishGroup = new THREE.Group();
-dishGroup.position.set(0, 0.082, 0);
+dishGroup.position.set(0, 0.080, 0);
 dishGroup.scale.setScalar(1.0);
 spoon.add(dishGroup);
 
-// 尖头椭圆轮廓（前端在 +y，bezier 把舌尖收尖）
-function spoonOutline(k) {
-  const W = 0.118 * k, Lf = 0.168 * k, Lb = 0.124 * k;
-  const sh = new THREE.Shape();
-  sh.moveTo(0, Lf);                                    // 尖头
-  sh.bezierCurveTo(W * 0.16, Lf * 0.995, W * 0.74, Lf * 0.62, W, Lf * 0.10);
-  sh.bezierCurveTo(W * 1.02, -Lb * 0.52, W * 0.56, -Lb, 0, -Lb);
-  sh.bezierCurveTo(-W * 0.56, -Lb, -W * 1.02, -Lb * 0.52, -W, Lf * 0.10);
-  sh.bezierCurveTo(-W * 0.74, Lf * 0.62, -W * 0.16, Lf * 0.995, 0, Lf);
-  return sh;
+// 勺面：椭圆轮廓 + 前端圆弧小尖，中间缓缓下凹（不是突然凹）
+function buildSpoonFace(W, Lf, Lb, dip, thick, NR = 16, NA = 56) {
+  const pos = [], idx = [];
+  const outline = th => {
+    const sn = Math.sin(th), cs = Math.cos(th);
+    const L = sn >= 0 ? Lf : Lb;
+    const taper = 1 - 0.38 * Math.pow(Math.max(0, sn), 2.6);   // 前端渐渐收窄成圆尖
+    return { x: W * cs * taper, z: -L * sn };                  // 前端朝 -z
+  };
+  const ring = (t, dy) => {
+    for (let j = 0; j < NA; j++) {
+      const o = outline(j / NA * Math.PI * 2);
+      pos.push(o.x * t, -dip * (1 - t * t) + dy, o.z * t);
+    }
+  };
+  for (let i = 0; i <= NR; i++) ring(i / NR, 0);
+  for (let i = 0; i <= NR; i++) ring(i / NR, -thick);
+  const off = (NR + 1) * NA;
+  const vi = (i, j) => i * NA + (j % NA);
+  for (let i = 0; i < NR; i++) {
+    for (let j = 0; j < NA; j++) {
+      const a = vi(i, j), b = vi(i, j + 1), c = vi(i + 1, j + 1), d = vi(i + 1, j);
+      idx.push(a, b, c, a, c, d);
+      idx.push(off + a, off + c, off + b, off + a, off + d, off + c);
+    }
+  }
+  const top = NR * NA, bot = off + NR * NA;
+  for (let j = 0; j < NA; j++) {
+    const a = top + j, b = top + (j + 1) % NA, c = bot + (j + 1) % NA, d = bot + j;
+    idx.push(a, d, c, a, c, b);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
 }
 
-// 只有一块薄板，没有围边
-const plateGeo = new THREE.ExtrudeGeometry(spoonOutline(1), {
-  depth: 0.010, curveSegments: 40, bevelEnabled: true,
-  bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2
-});
-plateGeo.rotateX(-Math.PI / 2);
-const dishPlate = new THREE.Mesh(plateGeo, dishMat);
+// 只有一片薄勺面，没有围边
+const dishPlate = new THREE.Mesh(buildSpoonFace(0.135, 0.185, 0.135, 0.024, 0.009), dishMat);
 dishPlate.castShadow = true;
 dishGroup.add(dishPlate);
 
@@ -1465,7 +1486,7 @@ function animate() {
     basisM.makeBasis(axX, axY, axZ);
     qW.setFromRotationMatrix(basisM);
     dishGroup.quaternion.copy(spoon.quaternion).invert().multiply(qW);
-    dishCenter.copy(tipPos).addScaledVector(tmpDir, 0.082).addScaledVector(axY, 0.026);
+    dishCenter.copy(tipPos).addScaledVector(tmpDir, 0.086).addScaledVector(axY, -0.006);
   }
 
   // 夹住的米
@@ -1487,9 +1508,9 @@ function animate() {
     heldScale += (heldScaleTarget - heldScale) * Math.min(1, dt * 14);
     const n = Math.max(1, heldCount);
     const sp = lvT.tool >= 1;
-    const perRow = sp ? 5 : n;                    // 勺子每排 4 粒堆进勺心，筷子就一串
+    const perRow = sp ? 6 : n;                    // 勺子每排 4 粒堆进勺心，筷子就一串
     const rows = Math.ceil(n / perRow);
-    const stepX = sp ? 0.026 : 0.034;
+    const stepX = sp ? 0.028 : 0.034;
     heldMeshes.forEach((m, i) => {
       if (i >= n) { m.visible = false; return; }
       m.visible = heldScale >= 0.02;
