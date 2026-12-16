@@ -288,14 +288,14 @@ html,body{
         </div>
       </div>
     </div>
-    <div class="skillTip">夹米术升到 Lv.1 后解锁 Ⅱ / Ⅲ / Ⅳ / Ⅴ</div>
+    <div class="skillTip">Ⅰ 升到 Lv.1 解锁 Ⅱ / Ⅲ ；Ⅱ 或 Ⅲ 任升一级后解锁 Ⅳ / Ⅴ</div>
   </div>
 </div>
 
 <div id="hint">点击<b>碗里的米</b>，夹一粒吃</div>
 <div id="waterArrow">水在右边 · 转头去点它</div>
 <div id="flash"></div>
-<!-- v1.0.33 -->
+<!-- v1.0.34 -->
 
 <div class="overlay" id="startScreen">
   <h1>干饭模拟器</h1>
@@ -921,14 +921,26 @@ const dishPlate = new THREE.Mesh(buildSpoonFace(0.135, 0.185, 0.135, 0.024, 0.00
 dishPlate.castShadow = true;
 dishGroup.add(dishPlate);
 
-// 勺口朝上
+// 勺面与勺柄刚性绑定：以“准备舀”的姿势为基准，让勺面朝上，之后整体一起转
 const UP_TILT = new THREE.Vector3(0, 0.86, 1.0).normalize();
 const qW = new THREE.Quaternion();
+const qDishWorld = new THREE.Quaternion();
 const dishCenter = new THREE.Vector3();
 const axX = new THREE.Vector3();
 const axY = new THREE.Vector3();
 const axZ = new THREE.Vector3();
 const basisM = new THREE.Matrix4();
+
+(function calibrateDishTilt() {
+  const dir = HAND_POS.clone().sub(REST_TIP).normalize();     // 静止时勺柄指向
+  axZ.copy(dir);
+  axX.crossVectors(UP_TILT, axZ).normalize();
+  axY.crossVectors(axZ, axX).normalize();
+  basisM.makeBasis(axX, axY, axZ);
+  qW.setFromRotationMatrix(basisM);
+  qDishWorld.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir).invert().multiply(qW);
+  dishGroup.quaternion.copy(qDishWorld);                      // 固定，不再每帧重算
+})();
 
 // 夹起的那粒米
 // 筷子尖上夹住的一撮米（每级技能多夹一粒，最多 1+5 粒）
@@ -1101,8 +1113,12 @@ const setSkillLv = (k, v) => { if (k in lvS) lvS[k] = v; else lvT[k] = v; };
 
 const drinkDur = () => Math.max(1, 5 - lvS.thirst);          // 喝水秒数
 const grainVal = () => Math.round((MONEY_PER_GRAIN + 0.01 * lvS.value) * 100) / 100;
-// Ⅰ 升到 Lv.1 后，Ⅱ/Ⅲ/Ⅳ/Ⅴ 全部解锁
-const isUnlocked = k => k === 'pick' || lvS.pick >= 1;
+// Ⅰ 升到 Lv.1 → 解锁 Ⅱ/Ⅲ；Ⅱ 或 Ⅲ 任升一级 → 才解锁 Ⅳ/Ⅴ
+const isUnlocked = k => {
+  if (k === 'pick') return true;
+  if (k === 'thirst' || k === 'value') return lvS.pick >= 1;
+  return lvS.pick >= 1 && (lvS.thirst >= 1 || lvS.value >= 1);
+};
 
 const SCOOP = [10, 15, 20];                                  // 工具 1/2/3 级每次舀几粒
 const scoopBase = () => (lvT.tool ? SCOOP[lvT.tool - 1] : 1);
@@ -1479,23 +1495,19 @@ function animate() {
   spoon.position.copy(tipPos);
   spoon.quaternion.copy(sticks.quaternion);
   if (spoon.visible) {
-    // 勺头姿态：+Y 朝上、-Z 指向前方（勺尖朝着饭），跟手腕角度无关
-    axZ.copy(tmpDir).normalize();                       // Z 轴 = 朝向手
-    axX.crossVectors(UP_TILT, axZ).normalize();         // X = Y × Z
-    axY.crossVectors(axZ, axX).normalize();             // Y = Z × X
-    basisM.makeBasis(axX, axY, axZ);
-    qW.setFromRotationMatrix(basisM);
-    dishGroup.quaternion.copy(spoon.quaternion).invert().multiply(qW);
-    dishCenter.copy(tipPos).addScaledVector(tmpDir, 0.086).addScaledVector(axY, -0.006);
+    // 勺面跟着勺柄一起转（刚性），只是把米粒放到勺心
+    spoon.updateMatrixWorld();
+    dishGroup.getWorldQuaternion(qDishWorld);
+    dishCenter.set(0, -0.010, 0).applyMatrix4(dishGroup.matrixWorld);
   }
 
   // 夹住的米
   if (heldGroup.visible) {
     // 米粒卡在两根筷子尖之间：沿筷子方向稍微往里一点，整撮横向排开
     if (lvT.tool >= 1) {
-      // 舀进平底勺的勺心，米粒平面与勺口平行
+      // 舀进勺心，米粒贴着勺面
       heldGroup.position.copy(dishCenter);
-      heldGroup.quaternion.copy(qW);
+      heldGroup.quaternion.copy(qDishWorld);
     } else {
       heldGroup.position.copy(tipPos).addScaledVector(tmpDir, 0.022);
     }
