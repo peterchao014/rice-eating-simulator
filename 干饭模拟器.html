@@ -291,7 +291,7 @@ html,body{
         <div class="node locked" id="n-glutton" data-k="glutton">
           <span class="nodeTag">Ⅵ</span>
           <div class="nodeName">饥肠辘辘</div>
-          <div class="nodeDesc" id="d-glutton">翻倍 0%</div>
+          <div class="nodeDesc" id="d-glutton">每次 0% 翻倍</div>
           <div class="pips" id="p-glutton"></div>
           <button class="buyBtn" data-k="glutton">未解锁</button>
         </div>
@@ -954,7 +954,7 @@ const heldGroup = new THREE.Group();
 heldGroup.visible = false;
 scene.add(heldGroup);
 const heldMeshes = [];
-for (let i = 0; i < 26; i++) {
+for (let i = 0; i < 64; i++) {
   const m = new THREE.Mesh(grainGeo, heldMat);
   m.rotation.set(i * 0.6, 0, 0);  // 只绕长轴转，仍是一串横排
   m.visible = false;
@@ -1144,7 +1144,7 @@ const DESC = {
   value:  () => '每粒 ' + grainVal().toFixed(2) + ' 金币',
   tool:   () => (lvT.tool ? '勺子 · 每次 ' + SCOOP[lvT.tool - 1] + ' 粒' : '筷子 · 每次 1 粒'),
   quench: () => '口渴上限 ' + thirstMaxVal(),
-  glutton:() => (lvT.glutton ? '翻倍 ' + doubleChance() + '%' : '夹米翻倍 0%')
+  glutton:() => (lvT.glutton ? '每次 ' + doubleChance() + '% 翻倍' : '每次 0% 翻倍')
 };
 
 Object.keys(SKILLS).forEach(k => {
@@ -1547,9 +1547,10 @@ function animate() {
     heldScale += (heldScaleTarget - heldScale) * Math.min(1, dt * 14);
     const n = Math.max(1, heldCount);
     const sp = lvT.tool >= 1;
-    const perRow = sp ? 6 : n;                    // 勺子每排 4 粒堆进勺心，筷子就一串
+    const perRow = sp ? (n <= 12 ? 4 : n <= 24 ? 6 : 8) : n;   // 舀得越多排越宽，仍堆在勺心
     const rows = Math.ceil(n / perRow);
-    const stepX = sp ? 0.028 : 0.034;
+    const stepX = sp ? (perRow === 4 ? 0.030 : perRow === 6 ? 0.026 : 0.020) : 0.034;
+    const stepY = sp ? (rows > 6 ? 0.012 : 0.017) : 0.017;
     heldMeshes.forEach((m, i) => {
       if (i >= n) { m.visible = false; return; }
       m.visible = heldScale >= 0.02;
@@ -1559,7 +1560,7 @@ function animate() {
       // 紧贴着叠，间距小于米粒长度 → 互相重叠、不散开
       m.position.set(
         (c - (inRow - 1) / 2) * stepX,
-        ((c % 2) ? 1 : -1) * 0.004 - r * 0.017,
+        ((c % 2) ? 1 : -1) * 0.004 + (sp ? r * stepY : -r * stepY),
         (rows > 1 && sp) ? (r % 2 ? 0.016 : -0.016) : 0
       );
       m.scale.setScalar(Math.max(0.0001, heldScale));
