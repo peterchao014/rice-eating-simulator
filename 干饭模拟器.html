@@ -295,7 +295,7 @@ html,body{
 <div id="hint">点击<b>碗里的米</b>，夹一粒吃</div>
 <div id="waterArrow">水在右边 · 转头去点它</div>
 <div id="flash"></div>
-<!-- v1.0.34 -->
+<!-- v1.0.35 -->
 
 <div class="overlay" id="startScreen">
   <h1>干饭模拟器</h1>
@@ -931,16 +931,10 @@ const axY = new THREE.Vector3();
 const axZ = new THREE.Vector3();
 const basisM = new THREE.Matrix4();
 
-(function calibrateDishTilt() {
-  const dir = HAND_POS.clone().sub(REST_TIP).normalize();     // 静止时勺柄指向
-  axZ.copy(dir);
-  axX.crossVectors(UP_TILT, axZ).normalize();
-  axY.crossVectors(axZ, axX).normalize();
-  basisM.makeBasis(axX, axY, axZ);
-  qW.setFromRotationMatrix(basisM);
-  qDishWorld.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir).invert().multiply(qW);
-  dishGroup.quaternion.copy(qDishWorld);                      // 固定，不再每帧重算
-})();
+const qSpin = new THREE.Quaternion();
+const AXZ = new THREE.Vector3(0, 0, 1);
+let dishRoll = 0, dishRollTarget = 0;      // 吃的时候绕勺面法线逆时针翻转
+const DISH_ROLL_MAX = 1.75;
 
 // 夹起的那粒米
 // 筷子尖上夹住的一撮米（每级技能多夹一粒，最多 1+5 粒）
@@ -1303,6 +1297,7 @@ function startPick() {
 
 function startEat() {
   state = S.EAT;
+  dishRollTarget = lvT.tool >= 1 ? DISH_ROLL_MAX : 0;   // 逆时针翻转
   refreshButtons();
 
   const mouth = new THREE.Vector3(0.42, EYE_Y - 0.50, 2.30);
@@ -1325,6 +1320,7 @@ function startEat() {
       heldScale = 0;
       tweenVec(tipPos, REST_TIP, 0.36, () => {
         state = S.IDLE;
+        dishRollTarget = 0;
         afterEat();
       });
     }, 90);
@@ -1495,8 +1491,17 @@ function animate() {
   spoon.position.copy(tipPos);
   spoon.quaternion.copy(sticks.quaternion);
   if (spoon.visible) {
-    // 勺面跟着勺柄一起转（刚性），只是把米粒放到勺心
-    spoon.updateMatrixWorld();
+    // 勺面始终摆正朝上（与勺柄不固定），吃的时候再绕法线逆时针翻过去
+    axZ.copy(tmpDir).normalize();
+    axX.crossVectors(UP_TILT, axZ).normalize();
+    axY.crossVectors(axZ, axX).normalize();
+    basisM.makeBasis(axX, axY, axZ);
+    qW.setFromRotationMatrix(basisM);
+    if (Math.abs(dishRoll) > 0.002) qW.multiply(qSpin.setFromAxisAngle(AXZ, dishRoll));
+    dishGroup.quaternion.copy(spoon.quaternion).invert().multiply(qW);
+
+    dishRoll += (dishRollTarget - dishRoll) * Math.min(1, dt * 9);
+    spoon.updateMatrixWorld(true);
     dishGroup.getWorldQuaternion(qDishWorld);
     dishCenter.set(0, -0.010, 0).applyMatrix4(dishGroup.matrixWorld);
   }
