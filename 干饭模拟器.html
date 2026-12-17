@@ -146,14 +146,15 @@ html,body{
 .treeScroll{display:flex;justify-content:center;overflow:auto;padding:2px 2px 8px;-webkit-overflow-scrolling:touch;}
 .tree{
   position:relative;display:grid;
-  grid-template-columns:128px 128px;grid-template-rows:88px 88px 88px;
-  column-gap:40px;row-gap:14px;width:max-content;
+  grid-template-columns:118px 118px 118px;grid-template-rows:88px 88px 88px;
+  column-gap:18px;row-gap:14px;width:max-content;
 }
-#n-pick{grid-column:1 / span 2;grid-row:1;justify-self:center;}
+#n-pick{grid-column:1 / span 3;grid-row:1;justify-self:center;width:128px;}
 #n-thirst{grid-column:1;grid-row:2;}
 #n-value{grid-column:2;grid-row:2;}
 #n-tool{grid-column:1;grid-row:3;}
 #n-quench{grid-column:2;grid-row:3;}
+#n-glutton{grid-column:3;grid-row:3;}
 .node{
   position:relative;z-index:1;display:flex;flex-direction:column;
   padding:5px 7px;border-radius:12px;
@@ -286,9 +287,17 @@ html,body{
           <div class="pips" id="p-quench"></div>
           <button class="buyBtn" data-k="quench">未解锁</button>
         </div>
+
+        <div class="node locked" id="n-glutton" data-k="glutton">
+          <span class="nodeTag">Ⅵ</span>
+          <div class="nodeName">饥肠辘辘</div>
+          <div class="nodeDesc" id="d-glutton">翻倍 0%</div>
+          <div class="pips" id="p-glutton"></div>
+          <button class="buyBtn" data-k="glutton">未解锁</button>
+        </div>
       </div>
     </div>
-    <div class="skillTip">Ⅰ 升到 Lv.1 解锁 Ⅱ / Ⅲ ；Ⅱ 或 Ⅲ 任升一级后解锁 Ⅳ / Ⅴ</div>
+    <div class="skillTip">Ⅰ 升到 Lv.1 解锁 Ⅱ / Ⅲ ；Ⅱ 或 Ⅲ 任升一级后解锁 Ⅳ / Ⅴ / Ⅵ</div>
   </div>
 </div>
 
@@ -1100,10 +1109,11 @@ const SKILLS = {
   thirst: { max: 3, cost: l => [1.00, 1.50, 2.50][l] },
   value:  { max: 5, cost: l => 1.50 + 1.00 * l },
   tool:   { max: 3, cost: l => [10, 15, 25][l] },
-  quench: { max: 3, cost: l => [5, 8, 15][l] }
+  quench: { max: 3, cost: l => [5, 8, 15][l] },
+  glutton:{ max: 10, cost: l => 15 + 10 * l }        // 15 / 25 / 35 … 105
 };
 const lvS = { pick: 0, thirst: 0, value: 0 };
-const lvT = { tool: 0, quench: 0 };
+const lvT = { tool: 0, quench: 0, glutton: 0 };
 const skillLv = k => (k in lvS ? lvS[k] : lvT[k]);
 const setSkillLv = (k, v) => { if (k in lvS) lvS[k] = v; else lvT[k] = v; };
 
@@ -1119,6 +1129,8 @@ const isUnlocked = k => {
 const SCOOP = [10, 15, 20];                                  // 工具 1/2/3 级每次舀几粒
 const scoopBase = () => (lvT.tool ? SCOOP[lvT.tool - 1] : 1);
 const thirstMaxVal = () => [100, 125, 150, 200][lvT.quench];
+// 饥肠辘辘：1 级 1%，2 级 2%，3 级 4%，之后每级 +2%（Lv.10 = 18%）
+const doubleChance = () => (lvT.glutton === 0 ? 0 : lvT.glutton === 1 ? 1 : 2 * (lvT.glutton - 1));
 
 const skillMask = document.getElementById('skillMask');
 const skillBtn = document.getElementById('skillBtn');
@@ -1131,7 +1143,8 @@ const DESC = {
   thirst: () => '喝水 ' + drinkDur() + ' 秒',
   value:  () => '每粒 ' + grainVal().toFixed(2) + ' 金币',
   tool:   () => (lvT.tool ? '勺子 · 每次 ' + SCOOP[lvT.tool - 1] + ' 粒' : '筷子 · 每次 1 粒'),
-  quench: () => '口渴上限 ' + thirstMaxVal()
+  quench: () => '口渴上限 ' + thirstMaxVal(),
+  glutton:() => (lvT.glutton ? '翻倍 ' + doubleChance() + '%' : '夹米翻倍 0%')
 };
 
 Object.keys(SKILLS).forEach(k => {
@@ -1162,7 +1175,7 @@ function renderSkill() {
 
   pickLbl.textContent = scoopBase() + lvS.pick;
   valLbl.textContent = grainVal().toFixed(2);
-  skillBtn.classList.toggle('on', lvS.pick + lvS.thirst + lvS.value + lvT.tool + lvT.quench > 0);
+  skillBtn.classList.toggle('on', lvS.pick + lvS.thirst + lvS.value + lvT.tool + lvT.quench + lvT.glutton > 0);
 }
 
 function openSkill() { skillMask.classList.remove('hide'); renderSkill(); }
@@ -1270,7 +1283,10 @@ function startPick() {
     blip(180, 0.15, 'square', 0.04);
     return;
   }
-  const n = scoopBase() + lvS.pick;            // 工具（勺/筷）+ 夹米术等级
+  let n = scoopBase() + lvS.pick;              // 工具（勺/筷）+ 夹米术等级
+  let doubled = false;                          // 饥肠辘辘：概率翻倍
+  const dc = doubleChance();
+  if (dc > 0 && Math.random() * 100 < dc) { n *= 2; doubled = true; }
   const idxs = pickGrains(n);
   if (!idxs.length) return;
 
@@ -1292,7 +1308,7 @@ function startPick() {
     const lift = new THREE.Vector3(gx + 0.14, gy + 0.42, gz + 0.18);
     tweenVec(tipPos, lift, 0.32, () => {
       state = S.HOLD;
-      setHint('夹住了！再<b>点一下屏幕</b>吃掉');
+      setHint(doubled ? '饥肠辘辘！这一口<b>翻倍</b>了，再点一下吃掉' : '夹住了！再<b>点一下屏幕</b>吃掉');
     });
   });
 }
