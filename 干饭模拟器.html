@@ -124,13 +124,13 @@ html,body{
 
 #skillMask{
   position:fixed;inset:0;z-index:40;display:flex;align-items:flex-start;justify-content:center;
-  padding-top:4%;
+  padding-top:2.5%;
   background:rgba(8,5,3,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
   opacity:1;transition:opacity .22s ease;pointer-events:auto;
 }
 #skillMask.hide{opacity:0;pointer-events:none;}
 .skillSheet{
-  width:min(94%,440px);max-height:93%;overflow-y:auto;display:flex;flex-direction:column;
+  width:min(94%,440px);max-height:96%;overflow-y:auto;display:flex;flex-direction:column;
   background:linear-gradient(180deg,rgba(38,26,18,.97),rgba(24,16,11,.97));
   border:1px solid rgba(255,205,145,.22);border-radius:18px;
   box-shadow:0 24px 60px rgba(0,0,0,.6);padding:12px 14px 11px;
@@ -146,8 +146,8 @@ html,body{
 .treeScroll{display:flex;justify-content:center;overflow:auto;padding:2px 2px 8px;-webkit-overflow-scrolling:touch;}
 .tree{
   position:relative;display:grid;
-  grid-template-columns:118px 118px 118px;grid-template-rows:88px 88px 88px;
-  column-gap:18px;row-gap:14px;width:max-content;
+  grid-template-columns:118px 118px 118px;grid-template-rows:76px 76px 76px 76px;
+  column-gap:18px;row-gap:10px;width:max-content;
 }
 #n-pick{grid-column:1 / span 3;grid-row:1;justify-self:center;width:128px;}
 #n-thirst{grid-column:1;grid-row:2;}
@@ -155,9 +155,10 @@ html,body{
 #n-tool{grid-column:1;grid-row:3;}
 #n-quench{grid-column:2;grid-row:3;}
 #n-glutton{grid-column:3;grid-row:3;}
+#n-mouse{grid-column:1;grid-row:4;}
 .node{
   position:relative;z-index:1;display:flex;flex-direction:column;
-  padding:5px 7px;border-radius:12px;
+  padding:4px 7px;border-radius:12px;
   background:linear-gradient(180deg,rgba(58,40,26,.95),rgba(34,23,16,.95));
   border:1px solid rgba(255,205,145,.24);box-shadow:0 8px 20px rgba(0,0,0,.32);
 }
@@ -169,16 +170,16 @@ html,body{
 .node.locked .nodeName,.node.locked .nodeDesc{color:#8d7761;}
 .nodeTag{
   display:inline-block;font-size:8px;letter-spacing:.6px;color:#ffcf8a;
-  background:rgba(255,207,138,.14);border-radius:5px;padding:0 4px;margin-bottom:3px;align-self:flex-start;
+  background:rgba(255,207,138,.14);border-radius:5px;padding:0 4px;margin-bottom:2px;align-self:flex-start;
 }
 .node.locked .nodeTag{color:#8d7761;background:rgba(255,255,255,.05);}
-.nodeName{font-size:10.5px;font-weight:800;color:#ffe4bb;letter-spacing:.4px;margin-bottom:2px;}
+.nodeName{font-size:10.5px;font-weight:800;color:#ffe4bb;letter-spacing:.4px;margin-bottom:1px;}
 .nodeDesc{font-size:8.5px;line-height:1.3;color:#bda187;min-height:11px;white-space:nowrap;margin-bottom:auto;}
-.pips{display:flex;gap:2px;margin:2px 0 4px;}
+.pips{display:flex;gap:2px;margin:1px 0 3px;}
 .pips i{width:100%;height:3px;border-radius:99px;background:rgba(255,255,255,.13);}
 .pips i.on{background:linear-gradient(90deg,#ffd489,#ff9a3c);}
 .buyBtn{
-  width:100%;padding:3px 4px;border-radius:9px;border:1px solid rgba(255,205,145,.35);
+  width:100%;padding:2px 4px;border-radius:9px;border:1px solid rgba(255,205,145,.35);
   background:linear-gradient(180deg,#ffd08a,#f0a44e);color:#3a2410;font-size:11px;font-weight:800;
   letter-spacing:.3px;cursor:pointer;transition:transform .1s ease,filter .2s;
 }
@@ -295,9 +296,17 @@ html,body{
           <div class="pips" id="p-glutton"></div>
           <button class="buyBtn" data-k="glutton">未解锁</button>
         </div>
+
+        <div class="node locked" id="n-mouse" data-k="mouse">
+          <span class="nodeTag">Ⅶ</span>
+          <div class="nodeName">老鼠伙伴</div>
+          <div class="nodeDesc" id="d-mouse">碗边的小帮手</div>
+          <div class="pips" id="p-mouse"></div>
+          <button class="buyBtn" data-k="mouse">未解锁</button>
+        </div>
       </div>
     </div>
-    <div class="skillTip">Ⅰ 升到 Lv.1 解锁 Ⅱ / Ⅲ ；Ⅱ 或 Ⅲ 任升一级后解锁 Ⅳ / Ⅴ / Ⅵ</div>
+    <div class="skillTip">Ⅰ 升到 Lv.1 解锁 Ⅱ / Ⅲ ；Ⅱ 或 Ⅲ 任升一级后解锁 Ⅳ / Ⅴ / Ⅵ / Ⅶ</div>
   </div>
 </div>
 
@@ -815,6 +824,75 @@ const WATER_REFILL_TIME = 2.6;       // 喝完自动续满的时长（秒）
 /* =====================================================================
    筷子
    ===================================================================== */
+
+// ---------- 老鼠伙伴（技能 Ⅶ） ----------
+const MOUSE_POS = new THREE.Vector3(-1.16, TABLE_Y, 0.62);
+const mouseGroup = new THREE.Group();
+mouseGroup.position.copy(MOUSE_POS);
+mouseGroup.rotation.y = Math.PI * 0.55;
+mouseGroup.visible = false;
+scene.add(mouseGroup);
+
+const furMat   = new THREE.MeshStandardMaterial({ color: 0x9d948b, roughness: 0.88 });
+const furDark  = new THREE.MeshStandardMaterial({ color: 0x7b736b, roughness: 0.9 });
+const mousePink= new THREE.MeshStandardMaterial({ color: 0xe6a49e, roughness: 0.8 });
+const eyeMat   = new THREE.MeshStandardMaterial({ color: 0x231710, roughness: 0.35 });
+
+const mouseBody = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 12), furMat);
+mouseBody.scale.set(1.0, 0.92, 1.32);
+mouseBody.position.set(0, 0.100, -0.030);
+mouseBody.castShadow = true;
+mouseGroup.add(mouseBody);
+
+const mouseHead = new THREE.Group();
+mouseHead.position.set(0, 0.160, 0.115);
+mouseGroup.add(mouseHead);
+
+const headBall = new THREE.Mesh(new THREE.SphereGeometry(0.072, 14, 12), furMat);
+headBall.scale.set(1, 0.95, 1.15);
+headBall.castShadow = true;
+mouseHead.add(headBall);
+
+const snout = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 10), furDark);
+snout.position.set(0, -0.020, 0.066);
+snout.scale.set(0.85, 0.8, 1.25);
+mouseHead.add(snout);
+
+const noseBall = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 8), mousePink);
+noseBall.position.set(0, -0.014, 0.106);
+mouseHead.add(noseBall);
+
+[-1, 1].forEach(function (d) {
+  const ear = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 10), furMat);
+  ear.position.set(d * 0.056, 0.062, -0.014);
+  ear.scale.set(1, 1.05, 0.30);
+  ear.rotation.z = d * 0.22;
+  mouseHead.add(ear);
+  const inner = new THREE.Mesh(new THREE.SphereGeometry(0.030, 10, 8), mousePink);
+  inner.position.set(d * 0.056, 0.062, 0.002);
+  inner.scale.set(1, 1, 0.16);
+  mouseHead.add(inner);
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), eyeMat);
+  eye.position.set(d * 0.030, 0.018, 0.058);
+  mouseHead.add(eye);
+  const paw = new THREE.Mesh(new THREE.SphereGeometry(0.020, 8, 8), furDark);
+  paw.position.set(d * 0.044, 0.024, 0.100);
+  paw.scale.set(1, 0.7, 1.35);
+  mouseGroup.add(paw);
+});
+
+const mouseTail = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.0035, 0.26, 6), mousePink);
+mouseTail.position.set(0, 0.075, -0.215);
+mouseTail.rotation.x = 1.42;
+mouseGroup.add(mouseTail);
+
+const mouseGrain = new THREE.Mesh(grainGeo, new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.35 }));
+mouseGrain.scale.setScalar(1.45);
+mouseGrain.rotation.set(Math.PI / 2 * 0.15, 0, 0.2);
+mouseGrain.position.set(0.004, 0.140, 0.218);
+mouseGrain.visible = false;
+mouseGroup.add(mouseGrain);
+
 const HAND_POS = new THREE.Vector3(1.26, TABLE_Y + 0.86, 2.30);
 const REST_TIP = new THREE.Vector3(0.74, TABLE_Y + 1.08, 0.98);
 const tipPos = REST_TIP.clone();
@@ -976,6 +1054,7 @@ const S = { IDLE: 'idle', REACH: 'reach', HOLD: 'hold', EAT: 'eat', RETURN: 'ret
 let state = S.IDLE;
 
 let eaten = 0;
+let mouseT = 0, mouseChewed = false;      // 老鼠偷吃节奏：吃 9 秒 + 停 1 秒
 let thirst = 100;
 let drinkCount = 0;
 let cupCentered = false;
@@ -1110,10 +1189,11 @@ const SKILLS = {
   value:  { max: 5, cost: l => 1.50 + 1.00 * l },
   tool:   { max: 3, cost: l => [10, 15, 25][l] },
   quench: { max: 3, cost: l => [5, 8, 15][l] },
-  glutton:{ max: 10, cost: l => 15 + 10 * l }        // 15 / 25 / 35 … 105
+  glutton:{ max: 10, cost: l => 15 + 10 * l },       // 15 / 25 / 35 … 105
+  mouse:  { max: 1,  cost: () => 20 }                 // 老鼠伙伴，一次性
 };
 const lvS = { pick: 0, thirst: 0, value: 0 };
-const lvT = { tool: 0, quench: 0, glutton: 0 };
+const lvT = { tool: 0, quench: 0, glutton: 0, mouse: 0 };
 const skillLv = k => (k in lvS ? lvS[k] : lvT[k]);
 const setSkillLv = (k, v) => { if (k in lvS) lvS[k] = v; else lvT[k] = v; };
 
@@ -1144,7 +1224,8 @@ const DESC = {
   value:  () => '每粒 ' + grainVal().toFixed(2) + ' 金币',
   tool:   () => (lvT.tool ? '勺子 · 每次 ' + SCOOP[lvT.tool - 1] + ' 粒' : '筷子 · 每次 1 粒'),
   quench: () => '口渴上限 ' + thirstMaxVal(),
-  glutton:() => (lvT.glutton ? '每次 ' + doubleChance() + '% 翻倍' : '每次 0% 翻倍')
+  glutton:() => (lvT.glutton ? '每次 ' + doubleChance() + '% 翻倍' : '每次 0% 翻倍'),
+  mouse:  () => (lvT.mouse ? '每 10 秒偷吃 1 粒' : '老鼠在碗边等着')
 };
 
 Object.keys(SKILLS).forEach(k => {
@@ -1175,7 +1256,7 @@ function renderSkill() {
 
   pickLbl.textContent = scoopBase() + lvS.pick;
   valLbl.textContent = grainVal().toFixed(2);
-  skillBtn.classList.toggle('on', lvS.pick + lvS.thirst + lvS.value + lvT.tool + lvT.quench + lvT.glutton > 0);
+  skillBtn.classList.toggle('on', lvS.pick + lvS.thirst + lvS.value + lvT.tool + lvT.quench + lvT.glutton + lvT.mouse > 0);
 }
 
 function openSkill() { skillMask.classList.remove('hide'); renderSkill(); }
@@ -1185,6 +1266,7 @@ function applySkills() {
   const sp = lvT.tool >= 1;      // 工具升级后筷子换勺子
   sticks.visible = !sp;
   spoon.visible = sp;
+  mouseGroup.visible = lvT.mouse >= 1;
   thirst = Math.min(thirst, thirstMaxVal());
   updateHUD();
 }
@@ -1566,6 +1648,32 @@ function animate() {
       m.scale.setScalar(Math.max(0.0001, heldScale));
     });
     if (heldScale < 0.02) heldGroup.visible = false;
+  }
+
+  // 老鼠伙伴：每 10 秒吃 1 粒（吃 9 秒 + 停 1 秒），吃完入账
+  if (mouseGroup.visible) {
+    mouseT += dt;
+    const cyc = mouseT % 10;
+    const chewing = cyc < 9;
+    mouseGrain.visible = chewing;
+    if (chewing) {
+      mouseChewed = true;
+      mouseHead.position.y = 0.160 + Math.sin(mouseT * 11) * 0.005;
+      mouseHead.rotation.x = -0.10 + Math.sin(mouseT * 11) * 0.055;
+    } else {
+      mouseHead.position.y = 0.160 + Math.sin(mouseT * 3.2) * 0.002;
+      mouseHead.rotation.x = 0;
+      if (mouseChewed) {
+        mouseChewed = false;
+        if (remaining > 0) {
+          remaining -= 1;
+          eaten += 1;
+          money = Math.round((money + grainVal()) * 100) / 100;
+          updateHUD();
+          if (remaining <= 0) winGame();
+        }
+      }
+    }
   }
 
   // 水位 / 喝水进度（一次喝水持续 5 秒，水面匀速下降，喝完再匀速续满）
