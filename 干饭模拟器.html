@@ -143,11 +143,12 @@ html,body{
   margin-left:auto;width:28px;height:28px;border-radius:9px;border:1px solid rgba(255,205,145,.2);
   background:rgba(255,255,255,.05);color:#e7c9a4;font-size:13px;line-height:1;cursor:pointer;
 }
-.treeScroll{display:flex;justify-content:center;overflow:auto;padding:2px 2px 8px;-webkit-overflow-scrolling:touch;}
+.treeScroll{display:flex;justify-content:center;overflow:auto;min-height:0;padding:2px 2px 8px;-webkit-overflow-scrolling:touch;}
 .tree{
   position:relative;display:grid;
-  grid-template-columns:118px 118px 118px;grid-template-rows:76px 76px 76px 76px;
-  column-gap:18px;row-gap:10px;width:max-content;
+  grid-template-columns:118px 118px 118px;
+  grid-template-rows:70px 70px 70px 70px 70px;
+  column-gap:18px;row-gap:6px;width:max-content;
 }
 #n-pick{grid-column:1 / span 3;grid-row:1;justify-self:center;width:128px;}
 #n-thirst{grid-column:1;grid-row:2;}
@@ -156,6 +157,8 @@ html,body{
 #n-quench{grid-column:2;grid-row:3;}
 #n-glutton{grid-column:3;grid-row:3;}
 #n-mouse{grid-column:1;grid-row:4;}
+#n-speed{grid-column:1;grid-row:5;}
+#n-feast{grid-column:2;grid-row:5;}
 .node{
   position:relative;z-index:1;display:flex;flex-direction:column;
   padding:4px 7px;border-radius:12px;
@@ -304,9 +307,25 @@ html,body{
           <div class="pips" id="p-mouse"></div>
           <button class="buyBtn" data-k="mouse">未解锁</button>
         </div>
+
+        <div class="node locked" id="n-speed" data-k="speed" style="display:none">
+          <span class="nodeTag">Ⅷ</span>
+          <div class="nodeName">速度增加</div>
+          <div class="nodeDesc" id="d-speed">吃 10 秒 · 拿 2 秒</div>
+          <div class="pips" id="p-speed"></div>
+          <button class="buyBtn" data-k="speed">未解锁</button>
+        </div>
+
+        <div class="node locked" id="n-feast" data-k="feast" style="display:none">
+          <span class="nodeTag">Ⅸ</span>
+          <div class="nodeName">大饱口福</div>
+          <div class="nodeDesc" id="d-feast">一顿 1 粒</div>
+          <div class="pips" id="p-feast"></div>
+          <button class="buyBtn" data-k="feast">未解锁</button>
+        </div>
       </div>
     </div>
-    <div class="skillTip">Ⅰ 升到 Lv.1 解锁 Ⅱ / Ⅲ ；Ⅱ 或 Ⅲ 任升一级后解锁 Ⅳ / Ⅴ / Ⅵ / Ⅶ</div>
+    <div class="skillTip">Ⅰ→Ⅱ/Ⅲ ；Ⅱ或Ⅲ →Ⅳ/Ⅴ/Ⅵ ；Ⅰ~Ⅲ任一级 →Ⅶ ；Ⅶ →Ⅷ/Ⅸ</div>
   </div>
 </div>
 
@@ -826,7 +845,14 @@ const WATER_REFILL_TIME = 2.6;       // 喝完自动续满的时长（秒）
    ===================================================================== */
 
 // ---------- 老鼠伙伴（技能 Ⅶ） ----------
-const MOUSE_POS = new THREE.Vector3(-1.16, TABLE_Y, 0.62);
+const MOUSE_POS  = new THREE.Vector3(-1.16, TABLE_Y, 0.62);          // 窝（碗左前方）
+const MOUSE_EDGE = new THREE.Vector3(-0.86, TABLE_Y, 0.34);          // 碗边脚下
+const MOUSE_RIM  = new THREE.Vector3(-0.62, TABLE_Y + BOWL_YC + 0.03, 0.28); // 碗口上
+const MOUSE_AZ = new THREE.Vector2(-0.944, 0.331);   // 从窝这边贴碗的角度
+function bowlSurface(th, out) {                      // 碗外壁上的点（th 从碗底量起）
+  const r = Math.sin(th) * BOWL_RO;
+  return out.set(MOUSE_AZ.x * r, TABLE_Y + BOWL_YC - Math.cos(th) * BOWL_RO, MOUSE_AZ.y * r);
+}
 const mouseGroup = new THREE.Group();
 mouseGroup.position.copy(MOUSE_POS);
 mouseGroup.rotation.y = Math.PI * 0.55;
@@ -838,6 +864,7 @@ const furDark  = new THREE.MeshStandardMaterial({ color: 0x7b736b, roughness: 0.
 const mousePink= new THREE.MeshStandardMaterial({ color: 0xe6a49e, roughness: 0.8 });
 const eyeMat   = new THREE.MeshStandardMaterial({ color: 0x231710, roughness: 0.35 });
 
+const mouseLegs = [];
 const mouseBody = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 12), furMat);
 mouseBody.scale.set(1.0, 0.92, 1.32);
 mouseBody.position.set(0, 0.100, -0.030);
@@ -875,10 +902,14 @@ mouseHead.add(noseBall);
   const eye = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), eyeMat);
   eye.position.set(d * 0.030, 0.018, 0.058);
   mouseHead.add(eye);
-  const paw = new THREE.Mesh(new THREE.SphereGeometry(0.020, 8, 8), furDark);
-  paw.position.set(d * 0.044, 0.024, 0.100);
-  paw.scale.set(1, 0.7, 1.35);
-  mouseGroup.add(paw);
+  [[0.100, 1.0], [-0.075, 0.95]].forEach(function (zz) {   // 前腿 + 后腿，共四条
+    const paw = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 8), furDark);
+    paw.position.set(d * 0.046, 0.020, zz[0]);
+    paw.scale.set(0.85, 0.62 * zz[1], 1.45);
+    paw.userData.leg = (zz[0] > 0 ? 'f' : 'b') + d;
+    mouseGroup.add(paw);
+    mouseLegs.push(paw);
+  });
 });
 
 const mouseTail = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.0035, 0.26, 6), mousePink);
@@ -1045,6 +1076,7 @@ let heldScale = 0, heldScaleTarget = 0;
 const UP = new THREE.Vector3(0, 1, 0);
 const X_AXIS = new THREE.Vector3(1, 0, 0);
 const tmpDir = new THREE.Vector3();
+const tmpPos = new THREE.Vector3();
 const tmpPerp = new THREE.Vector3();
 
 /* =====================================================================
@@ -1054,7 +1086,8 @@ const S = { IDLE: 'idle', REACH: 'reach', HOLD: 'hold', EAT: 'eat', RETURN: 'ret
 let state = S.IDLE;
 
 let eaten = 0;
-let mouseT = 0, mouseChewed = false;      // 老鼠偷吃节奏：吃 9 秒 + 停 1 秒
+let mouseT = 0, mouseChewed = false;      // 老鼠偷吃节奏
+let mousePhase = 'fetch', mousePt = 0;    // fetch：跑过去拿米；eat：回窝吃完
 let thirst = 100;
 let drinkCount = 0;
 let cupCentered = false;
@@ -1190,10 +1223,12 @@ const SKILLS = {
   tool:   { max: 3, cost: l => [10, 15, 25][l] },
   quench: { max: 3, cost: l => [5, 8, 15][l] },
   glutton:{ max: 10, cost: l => 15 + 10 * l },       // 15 / 25 / 35 … 105
-  mouse:  { max: 1,  cost: () => 20 }                 // 老鼠伙伴，一次性
+  mouse:  { max: 1,  cost: () => 20 },                // 老鼠伙伴，一次性
+  speed:  { max: 10, cost: l => 15 + 10 * l },        // 吃米每级 -1 秒
+  feast:  { max: 9,  cost: l => 10 + 5 * l }          // 每顿多吃 1 粒
 };
 const lvS = { pick: 0, thirst: 0, value: 0 };
-const lvT = { tool: 0, quench: 0, glutton: 0, mouse: 0 };
+const lvT = { tool: 0, quench: 0, glutton: 0, mouse: 0, speed: 0, feast: 0 };
 const skillLv = k => (k in lvS ? lvS[k] : lvT[k]);
 const setSkillLv = (k, v) => { if (k in lvS) lvS[k] = v; else lvT[k] = v; };
 
@@ -1203,12 +1238,17 @@ const grainVal = () => Math.round((MONEY_PER_GRAIN + 0.01 * lvS.value) * 100) / 
 const isUnlocked = k => {
   if (k === 'pick') return true;
   if (k === 'thirst' || k === 'value') return lvS.pick >= 1;
+  if (k === 'mouse') return lvS.pick >= 1 || lvS.thirst >= 1 || lvS.value >= 1;
+  if (k === 'speed' || k === 'feast') return lvT.mouse >= 1;
   return lvS.pick >= 1 && (lvS.thirst >= 1 || lvS.value >= 1);
 };
 
 const SCOOP = [10, 15, 20];                                  // 工具 1/2/3 级每次舀几粒
 const scoopBase = () => (lvT.tool ? SCOOP[lvT.tool - 1] : 1);
 const thirstMaxVal = () => [100, 125, 150, 200][lvT.quench];
+const mouseEatDur  = () => Math.max(1, 10 - lvT.speed);   // 老鼠吃一顿要几秒
+const mousePerMeal = () => 1 + lvT.feast;                 // 一顿吃几粒
+const MOUSE_FETCH  = 2;                                   // 跑过去 + 爬上来 + 回窝 共 2 秒
 // 饥肠辘辘：1 级 1%，2 级 2%，3 级 4%，之后每级 +2%（Lv.10 = 18%）
 const doubleChance = () => (lvT.glutton === 0 ? 0 : lvT.glutton === 1 ? 1 : 2 * (lvT.glutton - 1));
 
@@ -1225,7 +1265,9 @@ const DESC = {
   tool:   () => (lvT.tool ? '勺子 · 每次 ' + SCOOP[lvT.tool - 1] + ' 粒' : '筷子 · 每次 1 粒'),
   quench: () => '口渴上限 ' + thirstMaxVal(),
   glutton:() => (lvT.glutton ? '每次 ' + doubleChance() + '% 翻倍' : '每次 0% 翻倍'),
-  mouse:  () => (lvT.mouse ? '每 10 秒偷吃 1 粒' : '老鼠在碗边等着')
+  mouse:  () => (lvT.mouse ? '拿 2 秒 · 吃 ' + mouseEatDur() + ' 秒' : '碗边的小帮手'),
+  speed:  () => '吃 ' + mouseEatDur() + ' 秒 · 拿 2 秒',
+  feast:  () => '一顿 ' + mousePerMeal() + ' 粒'
 };
 
 Object.keys(SKILLS).forEach(k => {
@@ -1256,7 +1298,10 @@ function renderSkill() {
 
   pickLbl.textContent = scoopBase() + lvS.pick;
   valLbl.textContent = grainVal().toFixed(2);
-  skillBtn.classList.toggle('on', lvS.pick + lvS.thirst + lvS.value + lvT.tool + lvT.quench + lvT.glutton + lvT.mouse > 0);
+  skillBtn.classList.toggle('on', lvS.pick + lvS.thirst + lvS.value + lvT.tool + lvT.quench + lvT.glutton + lvT.mouse + lvT.speed + lvT.feast > 0);
+  ['speed', 'feast'].forEach(k => {
+    document.getElementById('n-' + k).style.display = lvT.mouse >= 1 ? '' : 'none';
+  });
 }
 
 function openSkill() { skillMask.classList.remove('hide'); renderSkill(); }
@@ -1650,25 +1695,68 @@ function animate() {
     if (heldScale < 0.02) heldGroup.visible = false;
   }
 
-  // 老鼠伙伴：每 10 秒吃 1 粒（吃 9 秒 + 停 1 秒），吃完入账
+  // 老鼠伙伴：跑去碗边 → 爬上碗口叼一粒 → 跑回窝吃完 → 入账
   if (mouseGroup.visible) {
     mouseT += dt;
-    const cyc = mouseT % 10;
-    const chewing = cyc < 9;
-    mouseGrain.visible = chewing;
-    if (chewing) {
-      mouseChewed = true;
+    const eatDur = mouseEatDur();
+    if (mousePhase === 'fetch') {
+      mousePt += dt;
+      const p = Math.min(1, mousePt / MOUSE_FETCH);
+      const ease = x => x * x * (3 - 2 * x);
+      const TH_A = 0.70, TH_B = 1.52;                 // 贴壁爬升的起止极角
+      if (p < 0.28) {                                 // 跑向碗
+        const k = ease(p / 0.28);
+        mouseGroup.position.lerpVectors(MOUSE_POS, MOUSE_EDGE, k);
+        mouseGroup.position.y = TABLE_Y + Math.abs(Math.sin(p * 30)) * 0.012;
+      } else if (p < 0.36) {                          // 窜上碗壁
+        const k = ease((p - 0.28) / 0.08);
+        bowlSurface(TH_A, tmpPos);
+        mouseGroup.position.lerpVectors(MOUSE_EDGE, tmpPos, k);
+        mouseGroup.position.y += Math.sin(k * Math.PI) * 0.05;
+      } else if (p < 0.66) {                          // 贴着碗壁爬到碗口
+        const k = ease((p - 0.36) / 0.30);
+        bowlSurface(TH_A + (TH_B - TH_A) * k, tmpPos);
+        mouseGroup.position.copy(tmpPos);
+      } else if (p < 0.74) {                          // 站在碗口叼一粒
+        bowlSurface(TH_B, tmpPos);
+        mouseGroup.position.copy(tmpPos);
+        mouseHead.rotation.x = -0.5;
+      } else if (p < 0.88) {                          // 沿壁退下来
+        const k = ease((p - 0.74) / 0.14);
+        bowlSurface(TH_B - (TH_B - TH_A) * k, tmpPos);
+        mouseGroup.position.copy(tmpPos);
+      } else {                                        // 蹦回窝
+        const k = ease((p - 0.88) / 0.12);
+        bowlSurface(TH_A, tmpPos);
+        mouseGroup.position.lerpVectors(tmpPos, MOUSE_POS, k);
+        mouseGroup.position.y += Math.sin(k * Math.PI) * 0.12;
+      }
+      mouseGroup.rotation.y = p < 0.74 ? Math.PI / 2 : -Math.PI / 2;
+      mouseGroup.rotation.z = (p > 0.32 && p < 0.90) ? -0.55 : 0;   // 贴壁时身子往碗上倾
+      mouseGrain.visible = p >= 0.70;
+      mouseChewed = p >= 0.70;
+      if (p >= 1) { mousePhase = 'eat'; mousePt = 0; mouseGroup.rotation.y = Math.atan2(1.16, -0.62); }
+      mouseLegs.forEach((lg, i) => {
+        lg.position.z = (i < 2 ? 0.100 : -0.075) + Math.sin(mouseT * 22 + i * 1.7) * 0.012;
+      });
+    } else {
+      // 在窝里吃
+      mouseGroup.position.copy(MOUSE_POS);
+      mouseGroup.rotation.y = Math.atan2(1.16, -0.62);
+      mouseGroup.rotation.z = 0;
+      mousePt += dt;
+      mouseGrain.visible = true;
       mouseHead.position.y = 0.160 + Math.sin(mouseT * 11) * 0.005;
       mouseHead.rotation.x = -0.10 + Math.sin(mouseT * 11) * 0.055;
-    } else {
-      mouseHead.position.y = 0.160 + Math.sin(mouseT * 3.2) * 0.002;
-      mouseHead.rotation.x = 0;
-      if (mouseChewed) {
-        mouseChewed = false;
-        if (remaining > 0) {
-          remaining -= 1;
-          eaten += 1;
-          money = Math.round((money + grainVal()) * 100) / 100;
+      mouseLegs.forEach((lg, i) => { lg.position.z = (i < 2 ? 0.100 : -0.075); });
+      if (mousePt >= eatDur) {
+        mousePhase = 'fetch'; mousePt = 0;
+        mouseHead.rotation.x = 0;
+        const cnt = Math.min(mousePerMeal(), remaining);
+        if (cnt > 0) {
+          remaining -= cnt;
+          eaten += cnt;
+          money = Math.round((money + grainVal() * cnt) * 100) / 100;
           updateHUD();
           if (remaining <= 0) winGame();
         }
