@@ -325,7 +325,7 @@ html,body{
         </div>
       </div>
     </div>
-    <div class="skillTip">Ⅰ→Ⅱ/Ⅲ ；Ⅱ或Ⅲ →Ⅳ/Ⅴ/Ⅵ ；Ⅳ/Ⅴ/Ⅵ任一张 →Ⅶ ；Ⅶ →Ⅷ/Ⅸ</div>
+    <div class="skillTip">Ⅰ→Ⅱ/Ⅲ ；Ⅱ或Ⅲ →Ⅳ/Ⅴ/Ⅵ ；Ⅳ/Ⅴ/Ⅵ任一张升一级 →Ⅶ ；Ⅶ →Ⅷ/Ⅸ</div>
   </div>
 </div>
 
@@ -1238,8 +1238,8 @@ const grainVal = () => Math.round((MONEY_PER_GRAIN + 0.01 * lvS.value) * 100) / 
 const isUnlocked = k => {
   if (k === 'pick') return true;
   if (k === 'thirst' || k === 'value') return lvS.pick >= 1;
-  // Ⅶ 老鼠伙伴：第三行（Ⅳ/Ⅴ/Ⅵ）任意一张解锁后才行
-  if (k === 'mouse') return lvS.pick >= 1 && (lvS.thirst >= 1 || lvS.value >= 1);
+  // Ⅶ 老鼠伙伴：Ⅳ / Ⅴ / Ⅵ 任意一张升到 Lv.1 后才行
+  if (k === 'mouse') return lvT.tool >= 1 || lvT.quench >= 1 || lvT.glutton >= 1;
   if (k === 'speed' || k === 'feast') return lvT.mouse >= 1;
   return lvS.pick >= 1 && (lvS.thirst >= 1 || lvS.value >= 1);
 };
