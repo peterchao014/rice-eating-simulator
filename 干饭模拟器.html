@@ -156,7 +156,7 @@ html,body{
 #n-tool{grid-column:1;grid-row:3;}
 #n-quench{grid-column:2;grid-row:3;}
 #n-glutton{grid-column:3;grid-row:3;}
-#n-mouse{grid-column:1;grid-row:4;}
+#n-mouse{grid-column:2;grid-row:4;}
 #n-speed{grid-column:1;grid-row:5;}
 #n-feast{grid-column:2;grid-row:5;}
 .node{
@@ -308,7 +308,7 @@ html,body{
           <button class="buyBtn" data-k="mouse">未解锁</button>
         </div>
 
-        <div class="node locked" id="n-speed" data-k="speed" style="display:none">
+        <div class="node locked" id="n-speed" data-k="speed">
           <span class="nodeTag">Ⅷ</span>
           <div class="nodeName">速度增加</div>
           <div class="nodeDesc" id="d-speed">吃 10 秒 · 拿 2 秒</div>
@@ -316,7 +316,7 @@ html,body{
           <button class="buyBtn" data-k="speed">未解锁</button>
         </div>
 
-        <div class="node locked" id="n-feast" data-k="feast" style="display:none">
+        <div class="node locked" id="n-feast" data-k="feast">
           <span class="nodeTag">Ⅸ</span>
           <div class="nodeName">大饱口福</div>
           <div class="nodeDesc" id="d-feast">一顿 1 粒</div>
@@ -1300,9 +1300,7 @@ function renderSkill() {
   pickLbl.textContent = scoopBase() + lvS.pick;
   valLbl.textContent = grainVal().toFixed(2);
   skillBtn.classList.toggle('on', lvS.pick + lvS.thirst + lvS.value + lvT.tool + lvT.quench + lvT.glutton + lvT.mouse + lvT.speed + lvT.feast > 0);
-  ['speed', 'feast'].forEach(k => {
-    document.getElementById('n-' + k).style.display = lvT.mouse >= 1 ? '' : 'none';
-  });
+
 }
 
 function openSkill() { skillMask.classList.remove('hide'); renderSkill(); }
